@@ -25,11 +25,11 @@
     },
     "repository": {
         "type": "git",
-        "url": "git+https://github.com/eduhdev021/wappmeow.git"
+        "url": "git+https://github.com/eduh-dev021/wappmeow.git"
     },
-    "homepage": "https://github.com/eduhdev021/wappmeow#readme",
+    "homepage": "https://github.com/eduh-dev021/wappmeow#readme",
     "bugs": {
-        "url": "https://github.com/eduhdev021/wappmeow/issues"
+        "url": "https://github.com/eduh-dev021/wappmeow/issues"
     },
     "publishConfig": {
         "access": "public"
