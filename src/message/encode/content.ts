@@ -14,7 +14,8 @@ import type {
     WaSendReactionMessage,
     WaSendRevokeMessage,
     WaSendTextMessage,
-    WaSendTypedMessage
+    WaSendTypedMessage,
+    WaSendUnscheduleMessage
 } from '@message/types'
 import { proto, type Proto } from '@proto'
 import {
@@ -159,6 +160,16 @@ export function isSendRevokeMessage(content: unknown): content is WaSendRevokeMe
     )
 }
 
+export function isSendUnscheduleMessage(content: unknown): content is WaSendUnscheduleMessage {
+    return (
+        !!content &&
+        typeof content === 'object' &&
+        'type' in content &&
+        content.type === 'unschedule' &&
+        'target' in content
+    )
+}
+
 export function isSendPinMessage(content: unknown): content is WaSendPinMessage {
     if (!content || typeof content !== 'object' || !('type' in content) || !('target' in content)) {
         return false
@@ -226,6 +237,7 @@ export function isSendTypedMessage(content: unknown): content is WaSendTypedMess
         isSendTextMessage(content) ||
         isSendReactionMessage(content) ||
         isSendRevokeMessage(content) ||
+        isSendUnscheduleMessage(content) ||
         isSendPinMessage(content) ||
         isSendKeepMessage(content) ||
         isSendPollMessage(content) ||
@@ -253,6 +265,19 @@ const VIEW_ONCE_MEDIA_FIELDS = [
 
 export function supportsViewOnce(message: Proto.IMessage): boolean {
     return VIEW_ONCE_MEDIA_FIELDS.some((field) => message[field])
+}
+
+/** `true` when a view-once marker sits on any envelope layer or on the media inside it. */
+export function isViewOnceMessage(message: Proto.IMessage): boolean {
+    for (let layer: Proto.IMessage | null = message; layer; layer = unwrapMessageOnce(layer)) {
+        if (layer.viewOnceMessage || layer.viewOnceMessageV2 || layer.viewOnceMessageV2Extension) {
+            return true
+        }
+        for (const field of VIEW_ONCE_MEDIA_FIELDS) {
+            if (layer[field]?.viewOnce === true) return true
+        }
+    }
+    return false
 }
 
 export function wrapAsViewOnce(message: Proto.IMessage): Proto.IMessage {
@@ -299,6 +324,11 @@ export function unwrapMessage(message: Proto.IMessage): Proto.IMessage {
         if (inner === null) return msg
         msg = inner
     }
+}
+
+/** `true` when the message, however wrapped, is a live-location share. */
+export function isLiveLocationMessage(message: Proto.IMessage): boolean {
+    return !!unwrapMessage(message).liveLocationMessage
 }
 
 export function resolveMessageTypeAttr(message: Proto.IMessage): string {
@@ -395,7 +425,8 @@ function resolveDecryptFailAttrFrom(msg: Proto.IMessage): 'hide' | undefined {
         secretEncType === proto.Message.SecretEncryptedMessage.SecretEncType.EVENT_EDIT ||
         secretEncType === proto.Message.SecretEncryptedMessage.SecretEncType.POLL_EDIT ||
         secretEncType === proto.Message.SecretEncryptedMessage.SecretEncType.POLL_ADD_OPTION ||
-        msg.messageHistoryNotice
+        msg.messageHistoryNotice ||
+        msg.conditionalRevealMessage
     ) {
         return 'hide'
     }
@@ -404,6 +435,7 @@ function resolveDecryptFailAttrFrom(msg: Proto.IMessage): 'hide' | undefined {
         if (
             protocolType === proto.Message.ProtocolMessage.Type.EPHEMERAL_SYNC_RESPONSE ||
             protocolType === proto.Message.ProtocolMessage.Type.REQUEST_WELCOME_MESSAGE ||
+            protocolType === proto.Message.ProtocolMessage.Type.MESSAGE_UNSCHEDULE ||
             msg.protocolMessage.editedMessage
         ) {
             return 'hide'
@@ -443,6 +475,9 @@ function resolveEditAttrFrom(msg: Proto.IMessage): string | null {
         }
         if (protocolType === proto.Message.ProtocolMessage.Type.MESSAGE_EDIT) {
             return WA_EDIT_ATTRS.MESSAGE_EDIT
+        }
+        if (protocolType === proto.Message.ProtocolMessage.Type.MESSAGE_UNSCHEDULE) {
+            return WA_EDIT_ATTRS.SENDER_REVOKE
         }
         return null
     }

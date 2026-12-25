@@ -4,6 +4,7 @@ import type { BinaryNode } from '@eduh_dev021/wappmeow/transport'
 import type {
     InboundVideoFrame,
     InboundVideoRtpPacket,
+    VideoRotation,
     WaCallMediaMessage,
     WaCallReaction
 } from '@eduh_dev021/wappmeow-voip-media'
@@ -12,7 +13,7 @@ import type { CallInfo } from './call/call-state.js'
 import type { WaGroupCompositionDiff } from './call/group-participants.js'
 import type { PeerScreenShare } from './signaling/screen-share.js'
 
-export type { InboundVideoFrame, InboundVideoRtpPacket }
+export type { InboundVideoFrame, InboundVideoRtpPacket, VideoRotation }
 
 export type WaVoipDeps = WaClientPluginContext['deps']
 

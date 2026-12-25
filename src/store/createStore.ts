@@ -208,9 +208,9 @@ function resolveStore<T>(
  *
  * @example
  * ```ts
- * // Persistent setup with @zapo-js/store-sqlite (recommended for production)
- * import { createSqliteStore } from '@zapo-js/store-sqlite'
- * import { createStore } from 'zapo-js'
+ * // Persistent setup with @eduh_dev021/wappmeow-store-sqlite (recommended for production)
+ * import { createSqliteStore } from '@eduh_dev021/wappmeow-store-sqlite'
+ * import { createStore } from '@eduh_dev021/wappmeow'
  *
  * const store = createStore({
  *     backends: { sqlite: createSqliteStore({ path: '.auth/state.sqlite' }) },

@@ -34,6 +34,7 @@ import {
     decodeAddonPlaintext,
     decryptAddonPayloadWithSenderFallback,
     identifyEncryptedAddon,
+    isAddonParentOurs,
     resolveAddonParentSenderFromKey,
     resolveParentMessageSecret,
     resolvePollOptionNames
@@ -99,6 +100,13 @@ export interface WaMessageCoordinatorDeps {
      * server-side change takes effect without a release.
      */
     readonly getAbPropNumber: (name: WaAbPropName) => number
+    /**
+     * This account's own LID and phone-number JIDs, either of which may be
+     * unknown. When the parent of an add-on (or the add-on itself) was sent
+     * by this account, its author is always one of them, whatever author was
+     * stored with the parent.
+     */
+    readonly getOwnJids: () => readonly (string | undefined)[]
 }
 
 /** MIME type the group-history bundle is uploaded and advertised under. */
@@ -366,6 +374,7 @@ export class WaMessageCoordinator {
     private readonly peerDataOperation: PeerDataOperationRequester
     private readonly isGroupHistorySendEnabled: () => boolean
     private readonly getAbPropNumber: (name: WaAbPropName) => number
+    private readonly getOwnJids: () => readonly (string | undefined)[]
 
     public constructor(deps: WaMessageCoordinatorDeps) {
         this.messageDispatch = deps.messageDispatch
@@ -381,6 +390,7 @@ export class WaMessageCoordinator {
         this.peerDataOperation = deps.peerDataOperation
         this.isGroupHistorySendEnabled = deps.isGroupHistorySendEnabled
         this.getAbPropNumber = deps.getAbPropNumber
+        this.getOwnJids = deps.getOwnJids
     }
 
     /**
@@ -1290,9 +1300,18 @@ export class WaMessageCoordinator {
             keyParentSender,
             parentEntry.senderJid
         )
+        const ownJids = collectUniqueUserJids(...this.getOwnJids())
+        const parentIsOurs = isAddonParentOurs({
+            targetMessageKey: addon.targetMessageKey,
+            addonFromMe: event.key.fromMe,
+            isGroupOrBroadcast: event.key.isGroup || event.key.isBroadcast,
+            ownJids
+        })
         const senderPairs = buildAddonSenderPairs({
             parentCandidates: parentMsgOriginalSenderCandidates,
-            modificationCandidates: modificationSenderCandidates
+            modificationCandidates: modificationSenderCandidates,
+            ownParentCandidates: parentIsOurs ? ownJids : undefined,
+            ownModificationCandidates: event.key.fromMe ? ownJids : undefined
         })
 
         const plaintext = await decryptAddonPayloadWithSenderFallback({

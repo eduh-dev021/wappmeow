@@ -10,7 +10,8 @@ export {
     bytesToBase64UrlSafe,
     bytesToHex,
     decodeBase64Url,
-    toError
+    toError,
+    uint8Equal
 } from '@eduh_dev021/wappmeow/util'
 
 export const TEXT_ENCODER = new TextEncoder()

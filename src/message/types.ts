@@ -30,6 +30,8 @@ export interface WaMessagePublishResult {
     readonly ackNode: BinaryNode
     readonly ack: WaMessageAckMetadata
     readonly upload?: WaMessageUploadInfo
+    /** Set on a scheduled send. `revealKeyId` is what cancels it. */
+    readonly schedule?: { readonly revealKeyId: string; readonly scheduleAt: number }
 }
 
 export interface WaMessageUploadInfo {
@@ -77,7 +79,7 @@ interface WaSendMediaBase extends WaSendMessageContextInfo {
     readonly media: MediaInput
     /**
      * Mime type of the media. Optional when a {@link WaMediaProcessor} with
-     * `detectMimetype` is configured (e.g. `@zapo-js/media-utils` with
+     * `detectMimetype` is configured (e.g. `@eduh_dev021/wappmeow-media-utils` with
      * `file-type` installed): the builder infers it from the input. Required
      * otherwise; a missing mimetype throws at build time.
      */
@@ -142,6 +144,14 @@ export interface WaSendRevokeMessage extends WaSendMessageContextInfo {
     readonly type: 'revoke'
     /** An explicit {@link WaMessageKey} or a received `message` event passed verbatim. */
     readonly target: WaMessageTargetInput
+}
+
+export interface WaSendUnscheduleMessage extends WaSendMessageContextInfo {
+    readonly type: 'unschedule'
+    /** The scheduled message: the chat it was sent to and its stanza id. */
+    readonly target: WaMessageTargetInput
+    /** The `revealKeyId` the message was scheduled with. */
+    readonly revealKeyId: string
 }
 
 export interface WaSendPinMessage extends WaSendMessageContextInfo {
@@ -375,6 +385,7 @@ export type WaSendTypedMessage =
     | WaSendTextMessage
     | WaSendReactionMessage
     | WaSendRevokeMessage
+    | WaSendUnscheduleMessage
     | WaSendPinMessage
     | WaSendKeepMessage
     | WaSendPollMessage

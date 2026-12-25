@@ -1,4 +1,11 @@
-import { createNoopLogger, createStore, type Logger, WaClient } from '@eduh_dev021/wappmeow'
+import {
+    createNoopLogger,
+    createStore,
+    type Logger,
+    WaClient,
+    type WaClientOptions
+} from '@eduh_dev021/wappmeow'
+import type { WaMobileTransportDeviceInfo } from '@eduh_dev021/wappmeow/auth'
 
 import { type FakeMobilePrimary, seedFakeMobilePrimary } from '../../api/FakeMobilePrimary'
 import type { FakeWaServer } from '../../api/FakeWaServer'
@@ -12,6 +19,9 @@ export interface CreateZapoMobileClientOptions {
     readonly pushName?: string
     readonly connectTimeoutMs?: number
     readonly logger?: Logger
+    /** Overrides merged over the default phone identity, e.g. `{ business: true }`. */
+    readonly deviceInfo?: Partial<WaMobileTransportDeviceInfo>
+    readonly companionHost?: WaClientOptions['companionHost']
 }
 
 export interface ZapoMobileClientFixture {
@@ -34,7 +44,8 @@ export async function createZapoMobileClient(
     const primary = await seedFakeMobilePrimary(store, sessionId, {
         phoneNumber: options.phoneNumber ?? '5511999999999',
         ...(options.lidUser ? { lidUser: options.lidUser } : {}),
-        ...(options.pushName ? { pushName: options.pushName } : {})
+        ...(options.pushName ? { pushName: options.pushName } : {}),
+        ...(options.deviceInfo ? { deviceInfo: options.deviceInfo } : {})
     })
 
     const client = new WaClient(
@@ -46,6 +57,7 @@ export async function createZapoMobileClient(
                 tcpUrl: server.tcpUrl
             },
             connectTimeoutMs: options.connectTimeoutMs ?? 60_000,
+            ...(options.companionHost ? { companionHost: options.companionHost } : {}),
             proxy: {
                 mediaUpload: server.mediaProxyAgent,
                 mediaDownload: server.mediaProxyAgent

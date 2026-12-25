@@ -76,7 +76,7 @@ module.exports = [
             'import/parsers': {
                 '@typescript-eslint/parser': ['.ts', '.tsx']
             },
-            'import/internal-regex': '^@zapo-js/',
+            'import/internal-regex': '^@eduh_dev021/wappmeow-',
             'import/resolver': {
                 node: {
                     extensions: ['.ts', '.tsx', '.js', '.mjs', '.cjs']
@@ -203,7 +203,7 @@ module.exports = [
                 {
                     patterns: [
                         {
-                            group: ['zapo-js', 'zapo-js/*', '@zapo-js/*'],
+                            group: ['zapo-js', 'zapo-js/*', '@eduh_dev021/wappmeow-*'],
                             message:
                                 'voip-media runs in the browser without zapo-js. Keep the helper in this package.'
                         },

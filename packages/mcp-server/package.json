@@ -1,16 +1,12 @@
 {
     "name": "@eduh_dev021/wappmeow-mcp-server",
-    "version": "1.2.0",
+    "version": "1.2.1",
     "description": "MCP server exposing zapo-js WaClient as dynamic tools for end-to-end testing",
     "license": "MIT",
-    "author": {
-        "name": "eduh_dev021",
-        "email": "kentakakura021028@gmail.com",
-        "url": "https://www.npmjs.com/~eduh_dev021"
-    },
+    "author": "vinikjkkj <contact@vinicius.email> (https://github.com/vinikjkkj)",
     "repository": {
         "type": "git",
-        "url": "git+https://github.com/eduhdev021/wappmeow.git",
+        "url": "git+https://github.com/vinikjkkj/zapo.git",
         "directory": "packages/mcp-server"
     },
     "main": "dist/index.js",
@@ -43,23 +39,19 @@
     "dependencies": {
         "@modelcontextprotocol/sdk": "^1.29.0",
         "@eduh_dev021/wappmeow-media-utils": "^1.0.0",
-        "@eduh_dev021/wappmeow-store-sqlite": "^1.1.0",
+        "@eduh_dev021/wappmeow-store-sqlite": "^1.5.0",
         "@eduh_dev021/wappmeow-wam": "^0.1.0",
         "better-sqlite3": "^12.6.2"
     },
     "peerDependencies": {
-        "@eduh_dev021/wappmeow": ">=1.12.0"
+        "@eduh_dev021/wappmeow": "^1.15.0"
     },
     "devDependencies": {
         "@eduh_dev021/wappmeow-fake-server": "file:../fake-server",
         "cross-env": "^7.0.3",
-        "@eduh_dev021/wappmeow": ">=1.12.0"
+        "@eduh_dev021/wappmeow": "file:../.."
     },
     "engines": {
         "node": ">=20.9.0"
-    },
-    "homepage": "https://github.com/eduhdev021/wappmeow/tree/main/packages/mcp-server#readme",
-    "bugs": {
-        "url": "https://github.com/eduhdev021/wappmeow/issues"
     }
 }

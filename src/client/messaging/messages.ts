@@ -51,6 +51,7 @@ import {
     isSendThemeMessage,
     isSendTypedMessage,
     normalizeGifSendContent,
+    isSendUnscheduleMessage,
     resolveMessageTarget
 } from '@message/encode/content'
 import {
@@ -97,7 +98,8 @@ import type {
     WaSendRevokeMessage,
     WaSendStickerPackMessage,
     WaSendTextMessage,
-    WaSendTypedMessage
+    WaSendTypedMessage,
+    WaSendUnscheduleMessage
 } from '@message/types'
 import { proto, type Proto } from '@proto'
 import { WA_DEFAULTS } from '@protocol/constants'
@@ -195,6 +197,22 @@ function buildRevokeMessage(
     return {
         protocolMessage: {
             type: proto.Message.ProtocolMessage.Type.REVOKE,
+            key: targetMessageKey(ctx!.to, resolveMessageTarget(content.target))
+        }
+    }
+}
+
+function buildUnscheduleMessage(
+    content: WaSendUnscheduleMessage,
+    ctx?: WaBuildMessageContext
+): Proto.IMessage {
+    requireCtxField(ctx, 'to', 'unschedule')
+    if (!content.revealKeyId) {
+        throw new Error('unschedule message requires revealKeyId')
+    }
+    return {
+        protocolMessage: {
+            type: proto.Message.ProtocolMessage.Type.MESSAGE_UNSCHEDULE,
             key: targetMessageKey(ctx!.to, resolveMessageTarget(content.target))
         }
     }
@@ -467,6 +485,7 @@ async function buildTypedMessageContent(
         return { message: buildReactionMessage(content, options.serverClock, ctx) }
     }
     if (isSendRevokeMessage(content)) return { message: buildRevokeMessage(content, ctx) }
+    if (isSendUnscheduleMessage(content)) return { message: buildUnscheduleMessage(content, ctx) }
     if (isSendPinMessage(content)) {
         return { message: buildPinMessage(content, options.serverClock, ctx) }
     }

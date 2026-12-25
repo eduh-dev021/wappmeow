@@ -12,7 +12,7 @@ export interface NativeCryptoModule {
     ) => boolean
 }
 
-const NAPI_PACKAGES = ['@eduh_dev021/wappmeow-native', '@zapo-js/native'] as const
+const NAPI_PACKAGES = ['@eduh_dev021/wappmeow/native', '@eduh_dev021/wappmeow-native'] as const
 const WASM_CANDIDATES = [
     {
         js: '@eduh_dev021/wappmeow-native/wasm/pkg/wappmeow_native_wasm.js',
@@ -23,8 +23,8 @@ const WASM_CANDIDATES = [
         wasm: '@eduh_dev021/wappmeow-native/wasm/pkg/zapo_native_wasm_bg.wasm'
     },
     {
-        js: '@zapo-js/native/wasm/pkg/zapo_native_wasm.js',
-        wasm: '@zapo-js/native/wasm/pkg/zapo_native_wasm_bg.wasm'
+        js: '@eduh_dev021/wappmeow-native/wasm/pkg/zapo_native_wasm.js',
+        wasm: '@eduh_dev021/wappmeow-native/wasm/pkg/zapo_native_wasm_bg.wasm'
     }
 ] as const
 
@@ -46,21 +46,21 @@ function loadWasmBackend(): NativeCryptoModule {
             if (!isBackendAbsence('wasm', error)) throw error
         }
     }
-    throw lastError ?? new Error("Cannot find module '@eduh_dev021/wappmeow-native'")
+    throw lastError ?? new Error("Cannot find module '@eduh_dev021/wappmeow/native'")
 }
 
 let cached: NativeCryptoModule | null | undefined
 
 const ABSENCE_TOKENS = {
     napi: [
+        "'@eduh_dev021/wappmeow/native'",
         "'@eduh_dev021/wappmeow-native'",
-        "'@zapo-js/native'",
         'binding.js',
         'Cannot find native binding'
     ],
     wasm: [
+        "'@eduh_dev021/wappmeow/native'",
         "'@eduh_dev021/wappmeow-native'",
-        "'@zapo-js/native'",
         'wappmeow_native_wasm.js',
         'zapo_native_wasm.js'
     ]

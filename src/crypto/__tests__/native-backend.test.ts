@@ -8,16 +8,16 @@ function moduleNotFound(message: string): Error {
 }
 
 test('package-level module-not-found is classified as absence for both backends', () => {
-    const napiMissing = moduleNotFound("Cannot find module '@zapo-js/native'")
+    const napiMissing = moduleNotFound("Cannot find module '@eduh_dev021/wappmeow-native'")
     assert.equal(isBackendAbsence('napi', napiMissing), true)
 
     const wasmMissing = moduleNotFound(
-        "Cannot find module '@zapo-js/native/wasm/pkg/zapo_native_wasm.js'"
+        "Cannot find module '@eduh_dev021/wappmeow-native/wasm/pkg/zapo_native_wasm.js'"
     )
     assert.equal(isBackendAbsence('wasm', wasmMissing), true)
 
     const esmVariant = Object.assign(
-        new Error("Cannot find package '@zapo-js/native' imported from /app/index.mjs"),
+        new Error("Cannot find package '@eduh_dev021/wappmeow-native' imported from /app/index.mjs"),
         { code: 'ERR_MODULE_NOT_FOUND' }
     )
     assert.equal(isBackendAbsence('napi', esmVariant), true)
@@ -55,7 +55,7 @@ test('present-but-broken backends are never classified as absence', () => {
     assert.equal(isBackendAbsence('wasm', wasmBinaryMissing), false)
 
     const wasmBinaryMissingPosix = moduleNotFound(
-        "Cannot find module '/app/node_modules/@zapo-js/native/wasm/pkg/zapo_native_wasm_bg.wasm'"
+        "Cannot find module '/app/node_modules/@eduh_dev021/wappmeow-native/wasm/pkg/zapo_native_wasm_bg.wasm'"
     )
     assert.equal(isBackendAbsence('wasm', wasmBinaryMissingPosix), false)
 

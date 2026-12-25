@@ -1,16 +1,12 @@
 {
     "name": "@eduh_dev021/wappmeow-store-mysql",
-    "version": "1.2.0",
+    "version": "1.4.0",
     "description": "MySQL/MariaDB store provider for zapo-js",
     "license": "MIT",
-    "author": {
-        "name": "eduh_dev021",
-        "email": "kentakakura021028@gmail.com",
-        "url": "https://www.npmjs.com/~eduh_dev021"
-    },
+    "author": "vinikjkkj <contact@vinicius.email> (https://github.com/vinikjkkj)",
     "repository": {
         "type": "git",
-        "url": "git+https://github.com/eduhdev021/wappmeow.git",
+        "url": "git+https://github.com/vinikjkkj/zapo.git",
         "directory": "packages/store-mysql"
     },
     "main": "dist/index.js",
@@ -36,18 +32,14 @@
         "test": "node --import tsx --test \"src/**/__tests__/**/*.test.ts\""
     },
     "peerDependencies": {
-        "@eduh_dev021/wappmeow": ">=1.12.0",
+        "@eduh_dev021/wappmeow": "^1.15.0",
         "mysql2": ">=3.0.0"
     },
     "devDependencies": {
         "mysql2": "^3.14.0",
-        "@eduh_dev021/wappmeow": ">=1.12.0"
+        "@eduh_dev021/wappmeow": "file:../.."
     },
     "engines": {
         "node": ">=20.9.0"
-    },
-    "homepage": "https://github.com/eduhdev021/wappmeow/tree/main/packages/store-mysql#readme",
-    "bugs": {
-        "url": "https://github.com/eduhdev021/wappmeow/issues"
     }
 }
