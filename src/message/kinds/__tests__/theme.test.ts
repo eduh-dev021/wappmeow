@@ -125,3 +125,22 @@ describe('WhatsApp Chat Theme (CHAT_THEME_SETTING = 34) & wappmeow extensions', 
         assert.equal(unwrapped.conversation, 'hidden spoiler')
     })
 })
+
+it('buildChatThemeMessage builds animatedWallpaper (Baileys animated parity)', () => {
+    const msg = buildChatThemeMessage({ animatedImage: { id: 'animated_1', dimLevel: 0.4 } })
+    const setting = msg.protocolMessage?.chatThemeSetting
+    assert.equal(setting?.animatedWallpaper?.animatedWallpaperId, 'animated_1')
+    assert.equal(setting?.animatedWallpaper?.dimLevel, 0.4)
+})
+
+it('buildChatThemeMessage omits stock dimLevel when not provided (Baileys parity)', () => {
+    const msg = buildChatThemeMessage({ stockImage: 'wallpaper_3' })
+    const setting = msg.protocolMessage?.chatThemeSetting
+    assert.equal(setting?.stockImage?.stockImageId, 'wallpaper_3')
+    assert.equal(setting?.stockImage?.dimLevel, undefined)
+})
+
+it('buildChatThemeMessage keeps stock dimLevel when provided', () => {
+    const msg = buildChatThemeMessage({ stockImage: { id: 'wallpaper_2', dimLevel: 0.5 } })
+    assert.equal(msg.protocolMessage?.chatThemeSetting?.stockImage?.dimLevel, 0.5)
+})

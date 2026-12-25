@@ -235,6 +235,12 @@ export interface WaStockImageWallpaperInput {
     readonly dimLevel?: number
 }
 
+/** Built-in animated wallpaper (Baileys `animated` type, `ChatAnimatedWallpaper`). */
+export interface WaAnimatedWallpaperInput {
+    readonly id: string
+    readonly dimLevel?: number
+}
+
 export interface WaDefaultWallpaperInput {
     readonly isDoodleEnabled?: boolean
 }
@@ -260,6 +266,8 @@ export interface WaChatThemeInput {
     readonly solidColor?: WaSolidColorWallpaperInput
     /** Built-in WhatsApp stock wallpaper (`'wallpaper_1'` .. `'wallpaper_6'`). */
     readonly stockImage?: WaStockImageWallpaperInput | WaStockWallpaperId
+    /** Built-in animated wallpaper (Baileys parity: `animatedWallpaperId` + `dimLevel`). */
+    readonly animatedImage?: WaAnimatedWallpaperInput
     /** Classic WhatsApp default wallpaper with optional doodle toggle. */
     readonly defaultWallpaper?: boolean | WaDefaultWallpaperInput
     /** Explicit millisecond timestamp; defaults to `serverClock.nowMs()` / `Date.now()`. */
@@ -320,9 +328,17 @@ export function buildChatThemeMessage(
             typeof input.stockImage === 'string'
                 ? { id: input.stockImage, dimLevel: input.dimLevel }
                 : input.stockImage
+        const stockDim = stockObj.dimLevel ?? input.dimLevel
         chatThemeSetting.stockImage = {
             stockImageId: String(stockObj.id || 'wallpaper_1'),
-            dimLevel: normalizeDimLevel(stockObj.dimLevel ?? input.dimLevel, 0.1)
+            ...(stockDim !== undefined ? { dimLevel: normalizeDimLevel(stockDim, 0) } : {})
+        }
+    } else if (input.animatedImage) {
+        chatThemeSetting.animatedWallpaper = {
+            animatedWallpaperId: String(input.animatedImage.id || ''),
+            ...(input.animatedImage.dimLevel !== undefined
+                ? { dimLevel: normalizeDimLevel(input.animatedImage.dimLevel, 0) }
+                : {})
         }
     } else if (input.solidColor || preset) {
         const src = input.solidColor

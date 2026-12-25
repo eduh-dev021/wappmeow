@@ -1277,3 +1277,15 @@ test('buildMediaMessageContent builds a location-request bubble', async () => {
     )
     assert.deepEqual(built.message.requestLocationMessage, {})
 })
+
+test('theme send rejects newsletter and status targets (Baileys isThemeableChat parity)', async () => {
+    await assert.rejects(
+        () => buildMediaMessageContent(BUILD_OPTIONS, { type: 'theme', palette: 'DRACULA' }, { to: '123@newsletter' }),
+        /only allowed in private chats and groups/
+    )
+    await assert.rejects(
+        () => buildMediaMessageContent(BUILD_OPTIONS, { type: 'theme', palette: 'DRACULA' }, { to: 'status@broadcast' }),
+        /only allowed in private chats and groups/
+    )
+    await buildMediaMessageContent(BUILD_OPTIONS, { type: 'theme', palette: 'DRACULA' }, { to: '120363@g.us' })
+})

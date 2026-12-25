@@ -556,6 +556,8 @@ async function buildTypedMessageContent(
         return { message: await buildEventResponseMessage(content, options.serverClock, ctx) }
     }
     if (isSendThemeMessage(content)) {
+        requireCtxField(ctx, 'to', 'theme')
+        assertThemeableChat(ctx!.to, 'theme')
         return buildThemeMessage(options, content)
     }
     if (isSendAudioStickerMessage(content)) {
@@ -1282,6 +1284,21 @@ async function uploadMediaStream(
             })
         }
         await WaMediaCrypto.cleanupEncryptedFile(encResult.filePath)
+    }
+}
+
+/**
+ * Android drops a chat theme in any other kind of chat, so fail early
+ * (Baileys `isThemeableChat` parity): groups, LIDs and 1:1 numbers only.
+ */
+function assertThemeableChat(to: string, kind: string): void {
+    const jid = to.toLowerCase()
+    const themeable =
+        jid.endsWith('@g.us') ||
+        jid.endsWith('@lid') ||
+        jid.endsWith('@s.whatsapp.net')
+    if (jid.endsWith('@newsletter') || jid === 'status@broadcast' || !themeable) {
+        throw new Error(`${kind} message is only allowed in private chats and groups, got ${to}`)
     }
 }
 
