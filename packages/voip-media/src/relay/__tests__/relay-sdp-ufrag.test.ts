@@ -88,22 +88,23 @@ test('modifySdpForRelay stamps a=ice-pwd with the relay <key>', () => {
     assert.equal(match[1], 'relay-key')
 })
 
-/**
- * Known, unresolved defect: at least one observed relay's token is ~194 raw
- * bytes, 260 characters once encoded, past the 256-character `a=ice-ufrag`
- * ceiling RFC 5245 sets, so that leg never connects. Truncating the token to
- * fit has been tried twice and does not fix it - the leg fails later instead,
- * with a corrupted credential. This test documents the current (broken)
- * behavior - the token is stamped verbatim, not truncated - so a future fix
- * has to touch this assertion deliberately rather than resurrect truncation
- * that was already tried and failed.
- */
-test('a token past the 256-character ice-ufrag ceiling is stamped verbatim, not truncated', () => {
+/* An auth_token oversized is not a valid ICE ufrag; the endpoint token remains the relay credential. */
+test('a auth_token oversized falls back to the valid token without truncation', () => {
     const oversizedToken = 'T'.repeat(260)
-    const relayInfo = relayInfoWithCredentials(oversizedToken, undefined, 'relay-key')
+    const relayInfo = relayInfoWithCredentials('token-value', oversizedToken, 'relay-key')
     const sdp = callModifySdpForRelay(baseOfferSdp(), relayInfo)
 
     const match = sdp.match(/a=ice-ufrag:([^\r\n]+)/)
     assert.ok(match)
-    assert.equal(match[1], oversizedToken, 'the token is not truncated or otherwise altered')
+    assert.equal(match[1], 'token-value')
+})
+
+test('a token oversized sem authToken válido interrompe antes de montar SDP inválido', () => {
+    const oversizedToken = 'T'.repeat(260)
+    const relayInfo = relayInfoWithCredentials(oversizedToken, undefined, 'relay-key')
+
+    assert.throws(
+        () => callModifySdpForRelay(baseOfferSdp(), relayInfo),
+        /relay ICE credential invalid:.*authTokenLength=0.*tokenLength=260/
+    )
 })

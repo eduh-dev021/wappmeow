@@ -109,9 +109,15 @@ export function parseRelayFromAck(
             )
         }
 
-        const relayContent = getNodeChildren(relayNode)
+        const relayContent: BinaryNode[] = [...getNodeChildren(relayNode)]
+        for (let index = 0; index < relayContent.length; index++) {
+            const nested = relayContent[index]
+            if (typeof nested === 'object' && 'tag' in nested) {
+                relayContent.push(...getNodeChildren(nested))
+            }
+        }
 
-        for (const rc of getNodeChildrenByTag(relayNode, 'participant')) {
+        for (const rc of relayContent.filter((node) => node.tag === 'participant')) {
             const jid = rc.attrs?.jid
             if (jid && !participantSeen.has(jid)) {
                 participantSeen.add(jid)
@@ -188,6 +194,8 @@ export function parseRelayFromAck(
                     c2rRtt: rcNode.attrs?.c2r_rtt ? parseInt(rcNode.attrs.c2r_rtt, 10) : undefined,
                     relayName: rcNode.attrs?.relay_name || '',
                     authTokenId: authTokenId || tokenId,
+                    tokenCount: tokens.size,
+                    authTokenCount: authTokens.size,
                     isFna: rcNode.attrs?.is_fna === '1',
                     ...descriptor
                 }

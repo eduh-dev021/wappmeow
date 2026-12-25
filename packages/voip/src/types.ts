@@ -95,6 +95,8 @@ export interface RelayEndpoint {
     relayName?: string
     addressBytes?: Uint8Array
     authTokenId?: string
+    tokenCount?: number
+    authTokenCount?: number
     /** `is_fna` of the endpoint. Informational: nothing routes on it, and the server often omits it. */
     isFna?: boolean
     /** `domain_name` of the `<relay>` descriptor this endpoint came from. */

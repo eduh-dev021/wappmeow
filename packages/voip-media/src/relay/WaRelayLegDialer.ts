@@ -63,6 +63,7 @@ export class WaRelayLegDialer {
     async dial(conn: Connection): Promise<void> {
         const connectionId = conn.id
         const relayInfo = conn.relayInfo
+        let diagnostic = ''
 
         if (relayInfo.transport === 'raw-udp' && this.createRawUdpLeg) {
             this.openRawUdpLeg(conn, this.createRawUdpLeg)
@@ -262,6 +263,53 @@ export class WaRelayLegDialer {
                 authTokenSize: relayInfo.rawAuthToken?.length ?? 0
             })
 
+            const remoteUfrag = /a=ice-ufrag:([^\r\n]*)/.exec(modifiedSdp)?.[1]
+            const remotePwd = /a=ice-pwd:([^\r\n]*)/.exec(modifiedSdp)?.[1]
+            const ufragSource =
+                typeof relayInfo.authToken === 'string' && relayInfo.authToken.length >= 4 && relayInfo.authToken.length <= 256
+                    ? 'authToken'
+                    : typeof relayInfo.token === 'string' && relayInfo.token.length >= 4 && relayInfo.token.length <= 256
+                      ? 'token'
+                      : 'invalid-original'
+            diagnostic = JSON.stringify({
+                connectionId,
+                ufragSource,
+                ufragType: typeof remoteUfrag,
+                ufragLength: remoteUfrag?.length ?? 0,
+                ufragValid: typeof remoteUfrag === 'string' && remoteUfrag.length >= 4 && remoteUfrag.length <= 256,
+                pwdType: typeof remotePwd,
+                pwdLength: remotePwd?.length ?? 0,
+                tokenId: relayInfo.tokenId ?? null,
+                authTokenId: relayInfo.authTokenId ?? null,
+                tokenType: typeof relayInfo.token,
+                tokenLength: relayInfo.token?.length ?? 0,
+                authTokenType: typeof relayInfo.authToken,
+                authTokenLength: relayInfo.authToken?.length ?? 0,
+                rawTokenLength: relayInfo.rawToken?.length ?? 0,
+                rawAuthTokenLength: relayInfo.rawAuthToken?.length ?? 0,
+                tokenCount: relayInfo.tokenCount ?? 0,
+                authTokenCount: relayInfo.authTokenCount ?? 0
+            })
+            this.logger.info('diagnóstico de credenciais ICE do relay', {
+                connectionId,
+                ufragSource,
+                ufragType: typeof remoteUfrag,
+                ufragLength: remoteUfrag?.length ?? 0,
+                ufragValid: typeof remoteUfrag === 'string' && remoteUfrag.length >= 4 && remoteUfrag.length <= 256,
+                pwdType: typeof remotePwd,
+                pwdLength: remotePwd?.length ?? 0,
+                tokenId: relayInfo.tokenId,
+                authTokenId: relayInfo.authTokenId,
+                tokenType: typeof relayInfo.token,
+                tokenLength: relayInfo.token?.length ?? 0,
+                authTokenType: typeof relayInfo.authToken,
+                authTokenLength: relayInfo.authToken?.length ?? 0,
+                rawTokenLength: relayInfo.rawToken?.length ?? 0,
+                rawAuthTokenLength: relayInfo.rawAuthToken?.length ?? 0,
+                tokenCount: relayInfo.tokenCount ?? 0,
+                authTokenCount: relayInfo.authTokenCount ?? 0
+            })
+
             await whileDialling(
                 pc.setRemoteDescription({
                     type: 'answer',
@@ -279,7 +327,8 @@ export class WaRelayLegDialer {
                 connectionId,
                 message: toError(err).message
             })
-            this.onFailure(conn, 'connection_error')
+            const message = toError(err).message.replace(/[\r\n]+/g, ' ').slice(0, 500)
+            this.onFailure(conn, diagnostic ? `connection_error: ${message}; diagnostic=${diagnostic}` : `connection_error: ${message}`)
         } finally {
             conn.abortDial = null
         }

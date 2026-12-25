@@ -1338,6 +1338,7 @@ export class WaCallMediaSession {
             callId: this.info.callId,
             reason
         })
+        this.delegate.emitError?.(this.info, new Error(`relay_lost: ${reason}`))
         this.delegate.endCall(this.info, EndCallReason.RelayLost)
     }
 

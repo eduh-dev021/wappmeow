@@ -14,16 +14,31 @@ function addRelayCandidate(sdp: string, ip: string, port: number): string {
     return modified
 }
 
+function isValidIceUfrag(value: string | undefined): value is string {
+    return typeof value === 'string' && value.length >= 4 && value.length <= 256
+}
+
 /**
- * Stamps the relay's credentials onto the SDP answer: `ice-ufrag` carries the relay token
- * (`authToken || token`) and `ice-pwd` its key, both measured as required by the relay.
+ * Stamps the relay's credentials onto the SDP answer: `ice-ufrag` carries the valid relay token
+ * (`authToken` when it fits ICE, otherwise `token`) and `ice-pwd` its key.
  */
 export function modifySdpForRelay(sdp: string, relayInfo: RelayInfo): string {
+    const iceUfrag = isValidIceUfrag(relayInfo.authToken)
+        ? relayInfo.authToken
+        : isValidIceUfrag(relayInfo.token)
+          ? relayInfo.token
+          : undefined
+
+    if (!iceUfrag) {
+        throw new Error(
+            `relay ICE credential invalid: authTokenType=${typeof relayInfo.authToken}; authTokenLength=${relayInfo.authToken?.length ?? 0}; tokenType=${typeof relayInfo.token}; tokenLength=${relayInfo.token?.length ?? 0}`
+        )
+    }
+
     let modified = sdp
 
     modified = modified.replace(/a=setup:actpass/g, 'a=setup:passive')
 
-    const iceUfrag = relayInfo.authToken || relayInfo.token || ''
     const icePwd = relayInfo.key
     modified = modified.replace(/a=ice-ufrag:[^\r\n]+/g, `a=ice-ufrag:${iceUfrag}`)
     modified = modified.replace(/a=ice-pwd:[^\r\n]+/g, `a=ice-pwd:${icePwd}`)

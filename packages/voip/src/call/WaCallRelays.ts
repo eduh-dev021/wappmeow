@@ -28,6 +28,7 @@ function toMediaRelay(endpoint: RelayEndpoint): WaCallMediaRelay {
         ip: endpoint.ip,
         port: endpoint.port,
         protocol: endpoint.protocol,
+        tokenId: endpoint.tokenId,
         token: endpoint.token,
         authToken: endpoint.authToken,
         rawToken: endpoint.rawToken,
@@ -35,7 +36,9 @@ function toMediaRelay(endpoint: RelayEndpoint): WaCallMediaRelay {
         key: endpoint.key,
         relayId: endpoint.relayId,
         name: endpoint.relayName,
-        authTokenId: endpoint.authTokenId
+        authTokenId: endpoint.authTokenId,
+        tokenCount: endpoint.tokenCount,
+        authTokenCount: endpoint.authTokenCount
     }
 }
 

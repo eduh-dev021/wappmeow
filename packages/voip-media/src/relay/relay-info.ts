@@ -11,6 +11,7 @@ export interface RelayInfo {
     id: string
     ip: string
     port: number
+    tokenId?: string
     token: string
     authToken?: string
     rawAuthToken?: Uint8Array
@@ -19,6 +20,8 @@ export interface RelayInfo {
     relayId: number
     name?: string
     authTokenId?: string
+    tokenCount?: number
+    authTokenCount?: number
     /**
      * The other of the web client port and the advertised one, tried once if the relay never
      * answers on `port`: which of the two answers follows the account class the server assigns.
@@ -98,6 +101,7 @@ export function planRelayInfos(
             id: connectionId,
             ip: relay.ip,
             port,
+            tokenId: relay.tokenId,
             token: relay.token,
             authToken: relay.authToken,
             rawAuthToken: relay.rawAuthToken,

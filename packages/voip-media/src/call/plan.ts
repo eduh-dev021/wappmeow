@@ -34,6 +34,7 @@ export interface WaCallMediaRelay {
     readonly port: number
     /** Transport of the endpoint. Only UDP, `0`, is dialled. */
     readonly protocol?: number
+    readonly tokenId?: string
     readonly token: string
     readonly authToken?: string
     readonly rawToken?: Uint8Array
@@ -43,6 +44,8 @@ export interface WaCallMediaRelay {
     readonly relayId: number
     readonly name?: string
     readonly authTokenId?: string
+    readonly tokenCount?: number
+    readonly authTokenCount?: number
     /** `raw-udp` dials this endpoint as a raw UDP leg, whatever the host's default. */
     readonly transport?: 'raw-udp'
 }
