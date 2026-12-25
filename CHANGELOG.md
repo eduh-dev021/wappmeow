@@ -1,5 +1,19 @@
 # Changelog — `@eduh_dev021/wappmeow`
 
+## 1.15.0
+
+Sincronização completa com **zapo-js 1.14.0**, **whatsmeow (tulir) Dez/2026** e **Baileys 7.2.4/7.3.0**.
+
+- **Sync zapo-js v1.12.2 → v1.14.0** (base do fork): mensagens agendadas (`scheduleAt` + `revealKeyId` + `{ type: 'unschedule' }`), coexistência com Cloud API (`client.mobile.connectBusinessPlatform(qr, {shareHistory})` / `disconnectBusinessPlatform()`, eventos `hosted_notification` e `coex_history_requested`, credencial `advAccountType`), mídia de canal sem criptografia (`newsletter.uploadMedia`/`downloadMedia`, `resolvePlaintextMediaPayload`, download em posts de canal), PQXDH pós-quântico (ML-KEM-1024) + Noise pós-quântico (`noisePq: 'enable' | 'enforce'`), hardening de pre-keys PQ, username de 6 caracteres, fixes de retry/presença/getContextInfo, stores persistindo `advAccountType` e pre-keys PQ.
+- **Port whatsmeow #1402 (Dez/2026)** — recebimento de mensagens agendadas: eventos MEX `scheduled_message_post` / `scheduled_message_reveal` (`xwa2_notify_scheduled_message_*`), meta `<meta type="scheduled_message">` em `WaIncomingMessageEvent.scheduled` e `decryptConditionalRevealMessage()` público para abrir o payload selado (AES-256-GCM).
+- **Port whatsmeow #1404** — nibble 12 decodifica como `:` no binary decoder (WA Web empacota `:` como nibble 12).
+- **Port Baileys `addPollOption`** — novo send type `'poll-add-option'`: sela `pollAddOptionMessage` como `secretEncryptedMessage` (tipo 5) com a use-case secret `Poll Add Option` + `messageAssociation` `POLL_ADD_OPTION` (round-trip verificado com o decoder de addons).
+- **Grupos suspensos** (Baileys 7.3.0): campo `suspended` no metadata de grupo + notificação `SUSPENDED` — já incluídos via sync zapo.
+- **Versão WA Web default**: `2.3000.1060042243` (mesma do Baileys 7.3.0), com auto-fetch e validade de 60 dias preservados.
+- Já presente do whatsmeow Nov/2026 (sync 1.13.0): bot forwarded unwrap, `member_share_group_history_mode`, media type de group history bundles, NACK 495 Meta AI, mídia sem criptografia.
+- **Não portado nesta versão** (requer regeneração do spec/proto): `locationRequestMessage` (Baileys `requestLocation`), offer buttons tipados (`limitedTimeOffer`) e relatórios de admin de grupo (`allow_admin_reports`) — botões de oferta funcionam via proto bruto (`interactiveMessage.nativeFlowMessage` + `buttonParamsJson` com `limited_time_offer` no JSON).
+
+
 ## 1.14.1
 
 - **Compressão Progressiva Automática `<= 1 MB` na Figurinha + Áudio Longo (até 10+ minutos)**:

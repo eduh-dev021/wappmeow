@@ -483,6 +483,34 @@ client.on('message_addon', (addon) => {
 
 `client.message.send(to, content, options?)` aceita número puro (`'559774004582'`), JID de usuário (`'...@s.whatsapp.net'`), LID (`'...@lid'`), grupo (`'...@g.us'`) ou canal (`'...@newsletter'`).
 
+### 7.0 Mensagens Agendadas (novo 1.15.0 — zapo-js 1.14.0 + whatsmeow + Baileys)
+
+```ts
+// Enviar agendado (Unix segundos). O resultado traz o schedule.revealKeyId para cancelar
+const r = await client.message.send(chatJid, {
+    type: 'text', text: 'Feliz aniversário! 🎂'
+}, { scheduleAt: Math.floor(Date.now() / 1000) + 86400 })
+const revealKeyId = r.schedule!.revealKeyId
+
+// Cancelar
+await client.message.send(chatJid, { type: 'unschedule', target: r.key, revealKeyId })
+
+// Receber: a mensagem selada chega adiantada; o meta carrega a chave de revelação
+client.on('message', (ev) => {
+    if (ev.scheduled) {
+        const aberta = decryptConditionalRevealMessage(
+            ev.message?.conditionalRevealMessage, ev.scheduled.revealKey)
+        console.log('agendada p/', new Date(ev.scheduled.scheduledTimestampSeconds * 1000), aberta)
+    }
+})
+// Quando o remetente agendou no celular, a chave chega via MEX:
+client.on('mex_notification', (ev) => {
+    if (ev.kind === 'scheduled_message_reveal') {
+        // ev.revealKey + ev.revealKeyId + ev.scheduledTimestampSeconds
+    }
+})
+```
+
 ### 7.1 Texto, Menções, Responder (Quote), Encaminhar e Link Preview
 
 ```ts
