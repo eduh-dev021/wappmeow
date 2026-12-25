@@ -727,3 +727,62 @@ test('joinGroupViaInvite returns the joined group jid in its metadata', async ()
 
     assert.equal(meta.jid, '120363111111111111@g.us')
 })
+
+test('setAdminReports sends allow_admin_reports and not_allow_admin_reports', async () => {
+    const mock = createMockQuery([iqResult(), iqResult()])
+    const coordinator = createGroupCoordinator({ queryWithContext: mock.queryWithContext })
+
+    await coordinator.setAdminReports('120363@g.us', true)
+    await coordinator.setAdminReports('120363@g.us', false)
+
+    assert.equal((mock.calls[0].node.content as BinaryNode[])[0].tag, 'allow_admin_reports')
+    assert.equal((mock.calls[1].node.content as BinaryNode[])[0].tag, 'not_allow_admin_reports')
+})
+
+test('getAdminReports parses reports with reporters and timestamps', async () => {
+    const response = iqResult([
+        {
+            tag: 'reports',
+            attrs: {},
+            content: [
+                {
+                    tag: 'report',
+                    attrs: { message_id: 'MSG1' },
+                    content: [
+                        { tag: 'reporter', attrs: { jid: '5511@g.us', timestamp: '1779000000' } }
+                    ]
+                },
+                { tag: 'report', attrs: { message_id: 'MSG2' }, content: [] },
+                { tag: 'report', attrs: {}, content: [] }
+            ]
+        }
+    ])
+    const mock = createMockQuery([response])
+    const coordinator = createGroupCoordinator({ queryWithContext: mock.queryWithContext })
+
+    const reports = await coordinator.getAdminReports('120363@g.us')
+
+    assert.equal((mock.calls[0].node.content as BinaryNode[])[0].tag, 'reports')
+    assert.equal(reports.length, 2)
+    assert.equal(reports[0].messageId, 'MSG1')
+    assert.deepEqual(reports[0].reporters, [{ jid: '5511@g.us', timestamp: 1_779_000_000 }])
+    assert.deepEqual(reports[1], { messageId: 'MSG2', reporters: [] })
+})
+
+test('reportMessageToAdmins sends the message id and requires it', async () => {
+    const mock = createMockQuery([iqResult()])
+    const coordinator = createGroupCoordinator({ queryWithContext: mock.queryWithContext })
+
+    await coordinator.reportMessageToAdmins('120363@g.us', 'MSG9')
+
+    const reports = (mock.calls[0].node.content as BinaryNode[])[0]
+    assert.equal(reports.tag, 'reports')
+    const report = (reports.content as BinaryNode[])[0]
+    assert.equal(report.tag, 'report')
+    assert.equal(report.attrs.message_id, 'MSG9')
+
+    await assert.rejects(
+        () => coordinator.reportMessageToAdmins('120363@g.us', ''),
+        /requires a messageId/
+    )
+})

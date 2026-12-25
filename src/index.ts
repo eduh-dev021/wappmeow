@@ -573,6 +573,8 @@ export type {
     WaThemePalettePreset
 } from '@message/kinds/theme'
 export { decryptConditionalRevealMessage } from '@message/kinds/scheduled'
+export { applyLimitedTimeOfferToButtonParams } from '@message/kinds/interactive'
+export type { WaLimitedTimeOfferInput } from '@message/kinds/interactive'
 export { pickScheduledMessageMeta } from '@message/primitives/incoming'
 export {
     WA_STATUS_TEXT_FONTS,

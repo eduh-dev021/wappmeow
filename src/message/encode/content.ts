@@ -6,6 +6,7 @@ import type {
     WaSendEventMessage,
     WaSendEventResponseMessage,
     WaSendKeepMessage,
+    WaSendLocationRequestMessage,
     WaSendMediaMessage,
     WaSendMessageContent,
     WaSendPinMessage,
@@ -222,6 +223,17 @@ export function isSendPollAddOptionMessage(
     )
 }
 
+export function isSendLocationRequestMessage(
+    content: unknown
+): content is WaSendLocationRequestMessage {
+    return (
+        !!content &&
+        typeof content === 'object' &&
+        'type' in content &&
+        content.type === 'location-request'
+    )
+}
+
 export function isSendEventMessage(content: unknown): content is WaSendEventMessage {
     return (
         !!content &&
@@ -257,6 +269,7 @@ export function isSendTypedMessage(content: unknown): content is WaSendTypedMess
         isSendPollMessage(content) ||
         isSendPollVoteMessage(content) ||
         isSendPollAddOptionMessage(content) ||
+        isSendLocationRequestMessage(content) ||
         isSendEventMessage(content) ||
         isSendEventResponseMessage(content) ||
         isSendThemeMessage(content) ||

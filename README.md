@@ -839,6 +839,32 @@ await client.message.send(groupJid, {
 })
 ```
 
+### 7.6b Pedir Localização, Botão de Oferta e Relatórios aos Admins (novo 1.15.0 — Baileys 7.3.0)
+
+```ts
+// 1. Pedir a localização do contato (bolha "compartilhar localização")
+await client.message.send(chatJid, { type: 'location-request' })
+
+// 2. Botão de oferta com countdown (offer button nativo do WhatsApp):
+const { applyLimitedTimeOfferToButtonParams } = await import('@eduh_dev021/wappmeow')
+const paramsJson = applyLimitedTimeOfferToButtonParams(undefined, {
+    text: '-20% só hoje', url: 'https://loja.example/oferta',
+    copyCode: 'MIAU20', expirationTimeMs: Date.now() + 6 * 3600 * 1000
+})
+await client.message.send(chatJid, {
+    interactiveMessage: {
+        nativeFlowMessage: {
+            buttons: [{ name: 'cta_copy', buttonParamsJson: paramsJson }]
+        }
+    }
+})
+
+// 3. Relatórios de mensagens aos admins do grupo
+await client.group.setAdminReports(groupJid, true)          // habilita membros a denunciar
+await client.group.reportMessageToAdmins(groupJid, 'MSG_ID') // denuncia uma mensagem
+const reports = await client.group.getAdminReports(groupJid) // [{ messageId, reporters: [{ jid, timestamp }] }]
+```
+
 ### 7.7 Botões Interativos, Listas e Convite de Grupo
 
 A `wappmeow` detecta automaticamente os nós binários adicionais (`interactive`, `list`, etc.) quando você passa `interactiveMessage` ou `listMessage`:

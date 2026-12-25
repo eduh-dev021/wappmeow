@@ -42,6 +42,7 @@ import {
     isSendEventMessage,
     isSendEventResponseMessage,
     isSendKeepMessage,
+    isSendLocationRequestMessage,
     isSendPinMessage,
     isSendPollAddOptionMessage,
     isSendPollMessage,
@@ -90,6 +91,7 @@ import type {
     WaSendEventResponseMessage,
     WaSendEventResponseType,
     WaSendKeepMessage,
+    WaSendLocationRequestMessage,
     WaSendMediaMessage,
     WaSendMessageContent,
     WaSendPinMessage,
@@ -540,6 +542,10 @@ async function buildTypedMessageContent(
     }
     if (isSendPollMessage(content)) return { message: buildPollCreationMessage(content) }
     if (isSendEventMessage(content)) return { message: buildEventMessage(content) }
+    if (isSendLocationRequestMessage(content)) {
+        requireCtxField(ctx, 'to', 'location-request')
+        return { message: { requestLocationMessage: {} } }
+    }
     if (isSendPollVoteMessage(content)) {
         return { message: await buildPollVoteMessage(content, options.serverClock, ctx) }
     }

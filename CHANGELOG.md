@@ -11,7 +11,10 @@ Sincronização completa com **zapo-js 1.14.0**, **whatsmeow (tulir) Dez/2026** 
 - **Grupos suspensos** (Baileys 7.3.0): campo `suspended` no metadata de grupo + notificação `SUSPENDED` — já incluídos via sync zapo.
 - **Versão WA Web default**: `2.3000.1060042243` (mesma do Baileys 7.3.0), com auto-fetch e validade de 60 dias preservados.
 - Já presente do whatsmeow Nov/2026 (sync 1.13.0): bot forwarded unwrap, `member_share_group_history_mode`, media type de group history bundles, NACK 495 Meta AI, mídia sem criptografia.
-- **Não portado nesta versão** (requer regeneração do spec/proto): `locationRequestMessage` (Baileys `requestLocation`), offer buttons tipados (`limitedTimeOffer`) e relatórios de admin de grupo (`allow_admin_reports`) — botões de oferta funcionam via proto bruto (`interactiveMessage.nativeFlowMessage` + `buttonParamsJson` com `limited_time_offer` no JSON).
+- **`requestLocation` (Baileys 7.3.0)** — novo send type `{ type: 'location-request' }`: envia a bolha `requestLocationMessage` pedindo a localização do contato (o campo proto 136 já existia no spec).
+- **Offer buttons `limitedTimeOffer` (Baileys 7.3.0)** — `applyLimitedTimeOfferToButtonParams(buttonParamsJson, offer)`: injeta o cartão de oferta por tempo limitado no `buttonParamsJson` do botão native-flow (`limited_time_offer` com `text`, `url`, `copy_code`, `expiration_time`), o formato que o WhatsApp Web oficial usa depois que os botões comuns de copy-code quebraram.
+- **Relatórios de admin em grupos (Baileys 7.3.0)** — `client.group.setAdminReports(jid, allow)` (`allow_admin_reports` / `not_allow_admin_reports`), `client.group.getAdminReports(jid)` (retorna `WaGroupAdminReport[]` com reporters e timestamps) e `client.group.reportMessageToAdmins(jid, messageId)`; o metadata de grupo já expõe `allowAdminReports`.
+- whatsmeow #1399 (escape do pack ID no FetchStickerPack) e #1386 (sendfb) seguem N/A: o wappmeow não tem fetch de sticker pack nem bridge Meta.
 
 
 ## 1.14.1

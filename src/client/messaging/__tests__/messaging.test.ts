@@ -1268,3 +1268,12 @@ test('buildMediaMessageContent seals poll-add-option and round-trips through the
         /option name/
     )
 })
+
+test('buildMediaMessageContent builds a location-request bubble', async () => {
+    const built = await buildMediaMessageContent(
+        BUILD_OPTIONS,
+        { type: 'location-request' },
+        { to: '551122222222@s.whatsapp.net' }
+    )
+    assert.deepEqual(built.message.requestLocationMessage, {})
+})

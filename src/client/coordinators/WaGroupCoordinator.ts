@@ -25,9 +25,14 @@ import {
     buildSetGroupMemberAddModeIq,
     buildSetGroupMemberLinkModeIq,
     buildSetGroupMemberShareGroupHistoryModeIq,
+    buildGetGroupAdminReportsIq,
+    buildReportGroupMessageToAdminsIq,
+    buildSetGroupAdminReportsIq,
     type WaGroupMemberAddMode,
     type WaGroupMemberLinkMode,
-    type WaGroupMemberShareGroupHistoryMode
+    type WaGroupMemberShareGroupHistoryMode,
+    parseGroupAdminReports,
+    type WaGroupAdminReport
 } from '@transport/node/builders/group'
 import {
     findNodeChild,
@@ -315,6 +320,22 @@ export interface WaGroupCoordinator {
         groupJid: string,
         mode: WaGroupMemberShareGroupHistoryMode
     ) => Promise<void>
+    /**
+     * Lets members report messages to the group admins
+     * (`allow_admin_reports`, Baileys `groupAllowAdminReports` parity). Group
+     * admin operation.
+     */
+    readonly setAdminReports: (groupJid: string, allow: boolean) => Promise<void>
+    /**
+     * Fetches the messages members reported to the group admins, with the
+     * reporters of each (Baileys `groupFetchAdminReports` parity).
+     */
+    readonly getAdminReports: (groupJid: string) => Promise<readonly WaGroupAdminReport[]>
+    /**
+     * Reports a group message to the group admins
+     * (Baileys `groupReportMessageToAdmins` parity).
+     */
+    readonly reportMessageToAdmins: (groupJid: string, messageId: string) => Promise<void>
     /**
      * Sets the per-group disappearing-message lifetime in seconds (`0`
      * disables, `86400` = 24h, `604800` = 7d, `7776000` = 90d). Use this
@@ -967,6 +988,38 @@ export function createGroupCoordinator(options: WaGroupCoordinatorOptions): WaGr
                 { groupJid, mode }
             )
             assertIqResult(result, 'group.setMemberShareGroupHistoryMode')
+        },
+
+        setAdminReports: async (groupJid, allow) => {
+            const node = buildSetGroupAdminReportsIq({ groupJid, allow })
+            const result = await queryWithContext('group.setAdminReports', node, undefined, {
+                groupJid,
+                allow
+            })
+            assertIqResult(result, 'group.setAdminReports')
+        },
+
+        getAdminReports: async (groupJid) => {
+            const node = buildGetGroupAdminReportsIq({ groupJid })
+            const result = await queryWithContext('group.getAdminReports', node, undefined, {
+                groupJid
+            })
+            assertIqResult(result, 'group.getAdminReports')
+            return parseGroupAdminReports(result)
+        },
+
+        reportMessageToAdmins: async (groupJid, messageId) => {
+            if (!messageId) {
+                throw new Error('reportMessageToAdmins requires a messageId')
+            }
+            const node = buildReportGroupMessageToAdminsIq({ groupJid, messageId })
+            const result = await queryWithContext(
+                'group.reportMessageToAdmins',
+                node,
+                undefined,
+                { groupJid, messageId }
+            )
+            assertIqResult(result, 'group.reportMessageToAdmins')
         },
 
         setEphemeralDuration: async (groupJid, expirationSeconds, trigger) => {

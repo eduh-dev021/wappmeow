@@ -245,6 +245,14 @@ export interface WaSendPollAddOptionMessage extends WaSendMessageContextInfo {
     readonly optionName: string
 }
 
+/**
+ * Asks the other side to share their live location once (Baileys
+ * `requestLocation: true` parity): sent as a `requestLocationMessage` bubble.
+ */
+export interface WaSendLocationRequestMessage extends WaSendMessageContextInfo {
+    readonly type: 'location-request'
+}
+
 export interface WaSendEventLocation {
     readonly latitude: number
     readonly longitude: number
@@ -404,6 +412,7 @@ export type WaSendTypedMessage =
     | WaSendPollMessage
     | WaSendPollVoteMessage
     | WaSendPollAddOptionMessage
+    | WaSendLocationRequestMessage
     | WaSendEventMessage
     | WaSendEventResponseMessage
     | WaSendThemeMessage

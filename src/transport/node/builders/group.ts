@@ -1,6 +1,7 @@
 import { WA_DEFAULTS } from '@protocol/defaults'
 import { WA_GROUP_MEMBERSHIP_ACTION_TAGS } from '@protocol/group'
 import { WA_IQ_TYPES, WA_XMLNS } from '@protocol/nodes'
+import { getNodeChildrenByTag } from '@transport/node/helpers'
 import { buildIqNode } from '@transport/node/query'
 import type { BinaryNode } from '@transport/types'
 
@@ -226,4 +227,73 @@ export function buildJoinLinkedGroupIq(input: {
     return buildIqNode(WA_IQ_TYPES.SET, input.groupJid, WA_XMLNS.GROUPS, [
         { tag: 'join_linked_group', attrs }
     ])
+}
+
+
+export function buildSetGroupAdminReportsIq(input: {
+    readonly groupJid: string
+    readonly allow: boolean
+}): BinaryNode {
+    return buildIqNode(WA_IQ_TYPES.SET, input.groupJid, WA_XMLNS.GROUPS, [
+        { tag: input.allow ? 'allow_admin_reports' : 'not_allow_admin_reports', attrs: {} }
+    ])
+}
+
+export function buildGetGroupAdminReportsIq(input: { readonly groupJid: string }): BinaryNode {
+    return buildIqNode(WA_IQ_TYPES.GET, input.groupJid, WA_XMLNS.GROUPS, [
+        { tag: 'reports', attrs: {} }
+    ])
+}
+
+export function buildReportGroupMessageToAdminsIq(input: {
+    readonly groupJid: string
+    readonly messageId: string
+}): BinaryNode {
+    return buildIqNode(WA_IQ_TYPES.SET, input.groupJid, WA_XMLNS.GROUPS, [
+        {
+            tag: 'reports',
+            attrs: {},
+            content: [{ tag: 'report', attrs: { message_id: input.messageId } }]
+        }
+    ])
+}
+
+export interface WaGroupAdminReportReporter {
+    readonly jid: string
+    /** Report time as seconds since epoch; `0` when the server omits it. */
+    readonly timestamp: number
+}
+
+export interface WaGroupAdminReport {
+    readonly messageId: string
+    readonly reporters: readonly WaGroupAdminReportReporter[]
+}
+
+/**
+ * Parses the `<reports>` of a group admin-reports IQ result
+ * (`<reports><report message_id="..."><reporter jid="..." timestamp="..."/>`).
+ */
+export function parseGroupAdminReports(result: BinaryNode): WaGroupAdminReport[] {
+    const reportsNode =
+        result.tag === 'reports' ? result : findNodeChildBinary(result, 'reports')
+    if (!reportsNode) return []
+    return getNodeChildrenByTag(reportsNode, 'report')
+        .filter((node) => node.attrs.message_id !== undefined)
+        .map((node) => ({
+            messageId: node.attrs.message_id!,
+            reporters: getNodeChildrenByTag(node, 'reporter')
+                .filter((child) => child.attrs.jid !== undefined)
+                .map((child) => ({
+                    jid: child.attrs.jid!,
+                    timestamp: Number(child.attrs.timestamp) || 0
+                }))
+        }))
+}
+
+function findNodeChildBinary(node: BinaryNode, tag: string): BinaryNode | null {
+    if (!Array.isArray(node.content)) return null
+    for (const child of node.content) {
+        if (typeof child === 'object' && child.tag === tag) return child
+    }
+    return null
 }
