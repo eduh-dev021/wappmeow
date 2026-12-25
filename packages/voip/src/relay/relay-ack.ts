@@ -25,6 +25,26 @@ function parseFlagAttr(value: string | undefined): boolean | undefined {
     return value === '1' || value === 'true'
 }
 
+function decodeCredentialContent(content: Uint8Array | string): {
+    text: string
+    raw?: Uint8Array
+} {
+    if (content instanceof Uint8Array) {
+        return { text: bytesToBase64(content), raw: new Uint8Array(content) }
+    }
+
+    const value = String(content).trim()
+    if (value.length > 0 && value.length % 2 === 0 && /^[0-9a-f]+$/i.test(value)) {
+        const raw = new Uint8Array(value.length / 2)
+        for (let index = 0; index < raw.length; index++) {
+            raw[index] = parseInt(value.slice(index * 2, index * 2 + 2), 16)
+        }
+        return { text: bytesToBase64(raw), raw }
+    }
+
+    return { text: value }
+}
+
 /** RFC 5952 text form: lowercase, leading zeroes dropped, longest zero run collapsed to `::`. */
 function formatIpv6(bytes: Uint8Array): string {
     const groups = new Array<string>(8)
@@ -141,26 +161,16 @@ export function parseRelayFromAck(
 
             if (rcNode.tag === 'token' && rcNode.content) {
                 const tokenId = rcNode.attrs?.id || '0'
-                const tokenData =
-                    rcNode.content instanceof Uint8Array
-                        ? bytesToBase64(rcNode.content)
-                        : String(rcNode.content)
-                tokens.set(tokenId, tokenData)
-                if (rcNode.content instanceof Uint8Array) {
-                    rawTokens.set(tokenId, rcNode.content)
-                }
+                const tokenData = decodeCredentialContent(rcNode.content as Uint8Array | string)
+                tokens.set(tokenId, tokenData.text)
+                if (tokenData.raw) rawTokens.set(tokenId, tokenData.raw)
             }
 
             if (rcNode.tag === 'auth_token' && rcNode.content) {
                 const authTokenId = rcNode.attrs?.id || '0'
-                const authTokenData =
-                    rcNode.content instanceof Uint8Array
-                        ? bytesToBase64(rcNode.content)
-                        : String(rcNode.content)
-                authTokens.set(authTokenId, authTokenData)
-                if (rcNode.content instanceof Uint8Array) {
-                    rawAuthTokens.set(authTokenId, rcNode.content)
-                }
+                const authTokenData = decodeCredentialContent(rcNode.content as Uint8Array | string)
+                authTokens.set(authTokenId, authTokenData.text)
+                if (authTokenData.raw) rawAuthTokens.set(authTokenId, authTokenData.raw)
             }
         }
 

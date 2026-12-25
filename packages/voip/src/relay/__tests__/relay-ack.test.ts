@@ -109,6 +109,28 @@ test('parseRelayFromAck reads credentials nested inside the relay descriptor', (
     assert.deepEqual([...(relay.rawAuthToken ?? [])], [4, 5, 6])
 })
 
+test('parseRelayFromAck decodes hexadecimal textual credentials as raw bytes', () => {
+    const ack: BinaryNode = {
+        tag: 'ack',
+        attrs: {},
+        content: [
+            {
+                tag: 'relay',
+                attrs: {},
+                content: [
+                    { tag: 'token', attrs: { id: '1' }, content: '010203' },
+                    { tag: 'auth_token', attrs: { id: '2' }, content: '040506' },
+                    { tag: 'te2', attrs: { token_id: '1', auth_token_id: '2' }, content: new Uint8Array([10, 0, 0, 1, 0x0d, 0x96]) }
+                ]
+            }
+        ]
+    }
+
+    const relay = parseRelayFromAck(ack).endpoints[0]
+    assert.equal(relay.authToken, 'BAUG')
+    assert.deepEqual([...(relay.rawAuthToken ?? [])], [4, 5, 6])
+})
+
 test('parseRelayFromAck skips te2 entries with a short address', () => {
     const ack: BinaryNode = {
         tag: 'ack',
