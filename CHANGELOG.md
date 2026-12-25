@@ -1,5 +1,16 @@
 # Changelog — `@eduh_dev021/wappmeow`
 
+## 1.15.1
+
+Auditoria do payload de Chat Themes (paridade Baileys 7.3.0 `prepareChatThemeMessage`).
+
+- `animatedImage` no `sendTheme()`/`{ type: 'theme' }`: expõe o `animatedWallpaper` (`animatedWallpaperId` + `dimLevel`) — o campo existia no proto mas não era alcançável pela API de alto nível.
+- `stockImage.dimLevel` agora é omitido quando não informado (igual ao Baileys `buildWallpaper`); antes enviava sempre `0.1`.
+- Envio de tema valida o destino (só grupos, LIDs e PVs; newsletter e `status@broadcast` lançam erro — paridade `isThemeableChat`).
+- Timestamp do setting é gerado após o upload do wallpaper (igual Baileys: "the newest theme wins") — verificado.
+- README reescrito 100% em inglês, com novos exemplos: `animatedImage`, `defaultWallpaper`, `poll-add-option` e métodos de relatório de admin na tabela de migração.
+- Testes: 2112 (2109 pass / 0 fail / 3 skipped flow) | typecheck OK | build OK.
+
 ## 1.15.0
 
 Sincronização completa com **zapo-js 1.14.0**, **whatsmeow (tulir) Dez/2026** e **Baileys 7.2.4/7.3.0**.
