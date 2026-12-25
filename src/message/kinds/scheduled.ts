@@ -1,4 +1,4 @@
-import { aesGcmEncrypt, randomBytesAsync } from '@crypto'
+import { aesGcmDecrypt, aesGcmEncrypt, randomBytesAsync } from '@crypto'
 import { assertMessageSecret } from '@message/crypto/use-case-secret'
 import { getContentType } from '@message/encode/content'
 import type { WaSendMessageContent } from '@message/types'
@@ -128,4 +128,33 @@ export async function sealScheduledMessage(
         revealKey,
         innerBytes
     }
+}
+
+/**
+ * Opens a sealed scheduled message: AES-256-GCM over the encoded inner
+ * message, the counterpart of {@link sealScheduledMessage}. The reveal key
+ * arrives from the `<meta type="scheduled_message">` of the sealed message
+ * (event `scheduled`) or from the `scheduled_message_reveal` MEX notification
+ * when the sender scheduled the message on another device.
+ */
+export function decryptConditionalRevealMessage(
+    message: Proto.Message.IConditionalRevealMessage | null | undefined,
+    revealKey: Uint8Array
+): Proto.IMessage {
+    if (!message) {
+        throw new Error('message is not a conditional reveal message')
+    }
+    if (revealKey.length !== WA_SCHEDULED_MESSAGE.REVEAL_KEY_BYTES) {
+        throw new Error(`invalid conditional reveal key length ${revealKey.length}`)
+    }
+    const iv = message.encIv
+    if (!iv || iv.length !== WA_SCHEDULED_MESSAGE.IV_BYTES) {
+        throw new Error(`invalid conditional reveal IV length ${iv?.length ?? 0}`)
+    }
+    const encPayload = message.encPayload
+    if (!encPayload) {
+        throw new Error('conditional reveal message has no encPayload')
+    }
+    const plaintext = aesGcmDecrypt(revealKey, iv, encPayload)
+    return proto.Message.decode(plaintext)
 }

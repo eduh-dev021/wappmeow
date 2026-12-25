@@ -7,7 +7,11 @@ import type {
     WaIncomingUnavailableMessageEvent
 } from '@client/types'
 import { createNoopLogger } from '@infra/log/types'
-import { buildRecoveredIncomingEvent, handleIncomingMessageAck } from '@message/primitives/incoming'
+import {
+    buildRecoveredIncomingEvent,
+    handleIncomingMessageAck,
+    pickScheduledMessageMeta
+} from '@message/primitives/incoming'
 import { proto } from '@proto'
 import type { WaRetryDecryptFailureContext } from '@retry/types'
 import type { BinaryNode } from '@transport/types'
@@ -367,6 +371,122 @@ test('recovered self group message falls back to the me user when no self author
 
     assert.equal(event.key.participant, '5511999999999@s.whatsapp.net')
 })
+
+function scheduledMetaNode(keyContent: Uint8Array | string): BinaryNode {
+    return {
+        tag: 'message',
+        attrs: { id: 'SM1', from: '551100000000@s.whatsapp.net', type: 'text', t: '1799999999' },
+        content: [
+            { tag: 'enc', attrs: { v: '2', type: 'pkmsg' }, content: new Uint8Array(8) },
+            {
+                tag: 'meta',
+                attrs: { type: 'scheduled_message', st: '1800000600' },
+                content: [{ tag: 'key', attrs: { rkid: 'rk-42' }, content: keyContent }]
+            }
+        ]
+    }
+}
+
+test('pickScheduledMessageMeta reads raw 32-byte and hex reveal keys', () => {
+    const raw = new Uint8Array(32).fill(4)
+    const hexKey = Buffer.from(raw).toString('hex')
+
+    const fromRaw = pickScheduledMessageMeta(scheduledMetaNode(raw))
+    assert.ok(fromRaw)
+    assert.equal(fromRaw.scheduledTimestampSeconds, 1_800_000_600)
+    assert.equal(fromRaw.revealKeyId, 'rk-42')
+    assert.deepEqual(fromRaw.revealKey, raw)
+
+    const fromHex = pickScheduledMessageMeta(scheduledMetaNode(hexKey))
+    assert.ok(fromHex)
+    assert.deepEqual(fromHex.revealKey, raw)
+})
+
+test('pickScheduledMessageMeta ignores plain messages and malformed scheduled nodes', () => {
+    const plain: BinaryNode = {
+        tag: 'message',
+        attrs: { id: 'M1', from: '551100000000@s.whatsapp.net', type: 'text', t: '1799999999' },
+        content: [{ tag: 'enc', attrs: { v: '2', type: 'pkmsg' }, content: new Uint8Array(8) }]
+    }
+    assert.equal(pickScheduledMessageMeta(plain), null)
+
+    // wrong meta type
+    assert.equal(
+        pickScheduledMessageMeta({
+            ...scheduledMetaNode(new Uint8Array(32)),
+            content: [
+                {
+                    tag: 'meta',
+                    attrs: { is_group_status: 'true' },
+                    content: [{ tag: 'key', attrs: { rkid: 'x' } }]
+                }
+            ]
+        }),
+        null
+    )
+    // missing key node
+    assert.equal(
+        pickScheduledMessageMeta({
+            ...scheduledMetaNode(new Uint8Array(32)),
+            content: [
+                { tag: 'meta', attrs: { type: 'scheduled_message', st: '1800000600' } }
+            ]
+        }),
+        null
+    )
+    // empty rkid
+    assert.equal(
+        pickScheduledMessageMeta(
+            scheduledMetaNodeWithKeyAttrs({ rkid: '' }, new Uint8Array(32))
+        ),
+        null
+    )
+    // reveal key of the wrong length
+    assert.equal(pickScheduledMessageMeta(scheduledMetaNode(new Uint8Array(8))), null)
+    // non-positive st
+    assert.equal(
+        pickScheduledMessageMeta(
+            scheduledMetaNodeWithMetaAttrs({ type: 'scheduled_message', st: '0' }, new Uint8Array(32))
+        ),
+        null
+    )
+})
+
+function scheduledMetaNodeWithKeyAttrs(
+    keyAttrs: Record<string, string>,
+    keyContent: Uint8Array
+): BinaryNode {
+    return {
+        tag: 'message',
+        attrs: { id: 'SM2', from: '551100000000@s.whatsapp.net', type: 'text', t: '1799999999' },
+        content: [
+            { tag: 'enc', attrs: { v: '2', type: 'pkmsg' }, content: new Uint8Array(8) },
+            {
+                tag: 'meta',
+                attrs: { type: 'scheduled_message', st: '1800000600' },
+                content: [{ tag: 'key', attrs: keyAttrs, content: keyContent }]
+            }
+        ]
+    }
+}
+
+function scheduledMetaNodeWithMetaAttrs(
+    metaAttrs: Record<string, string>,
+    keyContent: Uint8Array
+): BinaryNode {
+    return {
+        tag: 'message',
+        attrs: { id: 'SM3', from: '551100000000@s.whatsapp.net', type: 'text', t: '1799999999' },
+        content: [
+            { tag: 'enc', attrs: { v: '2', type: 'pkmsg' }, content: new Uint8Array(8) },
+            {
+                tag: 'meta',
+                attrs: metaAttrs,
+                content: [{ tag: 'key', attrs: { rkid: 'rk-42' }, content: keyContent }]
+            }
+        ]
+    }
+}
 
 test('recovered self group message keeps an explicit participant over the self author', () => {
     const event = buildRecoveredIncomingEvent(

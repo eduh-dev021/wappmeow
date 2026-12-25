@@ -1105,6 +1105,64 @@ test('parseMexNotification: MessageCappingInfoNotification → message_capping',
     assert.equal(parsed.cycleEndTimestamp, 1779604800)
 })
 
+test('parseMexNotification: NotificationScheduledMessagePost → scheduled_message_post', () => {
+    const parsed = parseMexNotification(
+        mexUpdate('NotificationScheduledMessagePost', {
+            data: {
+                xwa2_notify_scheduled_message_post: {
+                    chat_jid: '5511999999999@s.whatsapp.net',
+                    rkid: 'RKEY1',
+                    status: 'POSTED'
+                }
+            }
+        })
+    )
+    assert.ok(parsed && parsed.kind === 'scheduled_message_post')
+    assert.equal(parsed.jid, '5511999999999@s.whatsapp.net')
+    assert.equal(parsed.revealKeyId, 'RKEY1')
+    assert.equal(parsed.status, 'POSTED')
+})
+
+test('parseMexNotification: NotificationScheduledMessageReveal → scheduled_message_reveal', () => {
+    const revealKey = new Uint8Array(32).fill(7)
+    const parsed = parseMexNotification(
+        mexUpdate('NotificationScheduledMessageReveal', {
+            data: {
+                xwa2_notify_scheduled_message_reveal: {
+                    chat_jid: '5511999999999@s.whatsapp.net',
+                    sender_user_jid: '5511888888888@s.whatsapp.net',
+                    rkid: 'RKEY2',
+                    rk: Buffer.from(revealKey).toString('base64'),
+                    st: 1_800_000_600
+                }
+            }
+        })
+    )
+    assert.ok(parsed && parsed.kind === 'scheduled_message_reveal')
+    assert.equal(parsed.jid, '5511999999999@s.whatsapp.net')
+    assert.equal(parsed.senderJid, '5511888888888@s.whatsapp.net')
+    assert.equal(parsed.revealKeyId, 'RKEY2')
+    assert.deepEqual(parsed.revealKey, revealKey)
+    assert.equal(parsed.scheduledTimestampSeconds, 1_800_000_600)
+})
+
+test('parseMexNotification: scheduled_message_reveal drops a malformed reveal key', () => {
+    const short = parseMexNotification(
+        mexUpdate('NotificationScheduledMessageReveal', {
+            data: {
+                xwa2_notify_scheduled_message_reveal: {
+                    chat_jid: '5511999999999@s.whatsapp.net',
+                    sender_user_jid: '5511888888888@s.whatsapp.net',
+                    rkid: 'RKEY3',
+                    rk: Buffer.from(new Uint8Array(8)).toString('base64'),
+                    st: 1_800_000_600
+                }
+            }
+        })
+    )
+    assert.ok(short && short.kind === 'unknown')
+})
+
 test('parseMexNotification: unknown op falls back to kind=unknown with raw data', () => {
     const parsed = parseMexNotification(
         mexUpdate('NotificationGroupPropertyUpdate', {

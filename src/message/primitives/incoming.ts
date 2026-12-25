@@ -5,6 +5,7 @@ import type {
     WaIncomingNewsletterMessageUpdateEvent,
     WaIncomingUnavailableMessageEvent,
     WaIncomingUnhandledStanzaEvent,
+    WaScheduledMessageMeta,
     WaUnavailableMessageKind
 } from '@client/types'
 import type { Logger } from '@infra/log/types'
@@ -37,6 +38,7 @@ import type { SignalAddress } from '@signal/types'
 import { buildAckNode, buildReceiptNode } from '@transport/node/builders/global'
 import { decodeNodeContentBase64OrBytes, findNodeChild } from '@transport/node/helpers'
 import type { BinaryNode } from '@transport/types'
+import { hexToBytes } from '@util/bytes'
 import { longToNumber, parseOptionalInt, toError } from '@util/primitives'
 
 interface WaIncomingMessageAckHandlerOptions {
@@ -452,6 +454,7 @@ function processMsmsgEncNode(
                 encPayload: decoded.encPayload
             }
         }
+        const scheduled = pickScheduledMessageMeta(node)
         const sender = senderJid ? parseJidFull(senderJid) : null
         const { key, pushName } = buildIncomingMessageKey(
             node,
@@ -465,7 +468,8 @@ function processMsmsgEncNode(
             offline: node.attrs.offline !== undefined,
             timestampSeconds: parseOptionalInt(node.attrs.t),
             pushName,
-            message
+            message,
+            ...(scheduled ? { scheduled } : {})
         })
         return { success: true, encType: 'msmsg' }
     } catch (error) {
@@ -582,6 +586,7 @@ async function decryptAndProcessEncNode(
                 decodedMessage.deviceSentMessage?.destinationJid ?? undefined
             )
             const expirationSeconds = pickIncomingExpirationSeconds(message)
+            const scheduled = pickScheduledMessageMeta(node)
             options.emitIncomingMessage?.({
                 rawNode: buildIncomingEventRawNode(node),
                 key,
@@ -590,7 +595,8 @@ async function decryptAndProcessEncNode(
                 timestampSeconds: parseOptionalInt(node.attrs.t),
                 ...(expirationSeconds !== undefined ? { expirationSeconds } : {}),
                 pushName,
-                message
+                message,
+                ...(scheduled ? { scheduled } : {})
             })
         }
         return { success: true, encType }
@@ -653,6 +659,38 @@ export function isStatusStanza(node: BinaryNode, from: string): boolean {
 /** Class of an ack or nack: `status` only for a `<status>` stanza, a `<message>` always gets `message`. */
 export function isStatusAck(node: BinaryNode): boolean {
     return node.tag === WA_NODE_TAGS.STATUS
+}
+
+/**
+ * Scheduled-message metadata from `<meta type="scheduled_message" st="...">`
+ * with a `<key rkid="...">` child whose content is the 32-byte reveal key (or
+ * its 64-character hex form). Returns `null` for a message without the node
+ * and for one whose node is malformed: the message itself is not a scheduled
+ * reveal in either case, so it must still be emitted without the metadata.
+ */
+export function pickScheduledMessageMeta(node: BinaryNode): WaScheduledMessageMeta | null {
+    const metaNode = findNodeChild(node, 'meta')
+    if (!metaNode || metaNode.attrs.type !== 'scheduled_message') return null
+    const scheduledTimestampSeconds = parseOptionalInt(metaNode.attrs.st)
+    if (scheduledTimestampSeconds === undefined || scheduledTimestampSeconds <= 0) return null
+    const keyNode = findNodeChild(metaNode, 'key')
+    if (!keyNode) return null
+    const revealKeyId = keyNode.attrs.rkid
+    if (!revealKeyId) return null
+    const content = keyNode.content
+    let revealKey: Uint8Array | null = null
+    if (content instanceof Uint8Array) {
+        if (content.length === 32) revealKey = content
+    } else if (typeof content === 'string' && content.length === 64) {
+        try {
+            const decoded = hexToBytes(content)
+            if (decoded.length === 32) revealKey = decoded
+        } catch {
+            revealKey = null
+        }
+    }
+    if (!revealKey) return null
+    return { scheduledTimestampSeconds, revealKeyId, revealKey }
 }
 
 function buildFallbackAck(

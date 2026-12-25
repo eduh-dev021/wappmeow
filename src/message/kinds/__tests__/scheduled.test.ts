@@ -2,7 +2,11 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import { aesGcmDecrypt } from '@crypto'
-import { assertScheduleOptions, sealScheduledMessage } from '@message/kinds/scheduled'
+import {
+    assertScheduleOptions,
+    decryptConditionalRevealMessage,
+    sealScheduledMessage
+} from '@message/kinds/scheduled'
 import type { WaSendMessageContent } from '@message/types'
 import { proto } from '@proto'
 
@@ -61,6 +65,36 @@ test('sealing requires the inner message secret', async () => {
     await assert.rejects(
         () => sealScheduledMessage({ conversation: 'oi' }, 'rk-1'),
         /message secret/
+    )
+})
+
+test('decryptConditionalRevealMessage opens a sealed message and rejects bad input', async () => {
+    const secret = new Uint8Array(32).fill(3)
+    const sealed = await sealScheduledMessage(
+        { conversation: 'boa', messageContextInfo: { messageSecret: secret } },
+        'rk-9'
+    )
+    const outer = sealed.message.conditionalRevealMessage!
+
+    const opened = decryptConditionalRevealMessage(outer, sealed.revealKey)
+    assert.equal(opened.conversation, 'boa')
+
+    assert.throws(() => decryptConditionalRevealMessage(null, sealed.revealKey), /not a conditional/)
+    assert.throws(
+        () => decryptConditionalRevealMessage(outer, new Uint8Array(31)),
+        /reveal key length 31/
+    )
+    assert.throws(
+        () => decryptConditionalRevealMessage({ ...outer, encIv: new Uint8Array(11) }, sealed.revealKey),
+        /IV length 11/
+    )
+    assert.throws(
+        () => decryptConditionalRevealMessage({ ...outer, encPayload: undefined }, sealed.revealKey),
+        /no encPayload/
+    )
+    assert.throws(
+        () => decryptConditionalRevealMessage(outer, new Uint8Array(32).fill(9)),
+        /failed to decrypt|auth/
     )
 })
 

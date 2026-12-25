@@ -572,6 +572,8 @@ export type {
     WaThemePaletteName,
     WaThemePalettePreset
 } from '@message/kinds/theme'
+export { decryptConditionalRevealMessage } from '@message/kinds/scheduled'
+export { pickScheduledMessageMeta } from '@message/primitives/incoming'
 export {
     WA_STATUS_TEXT_FONTS,
     WA_STATUS_TEXT_PALETTE

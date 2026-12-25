@@ -697,6 +697,26 @@ export interface WaIncomingMessageEvent extends Omit<WaIncomingBaseEvent, 'chatJ
     /** Sender's display name from the stanza's `notify` attr. */
     readonly pushName?: string
     readonly message?: Proto.IMessage
+    /**
+     * Scheduled-message metadata read from `<meta type="scheduled_message">`:
+     * the server attaches it when it delivers a sealed message early (the
+     * reveal key opens `conditionalRevealMessage.encPayload` with
+     * `decryptConditionalRevealMessage`). Absent on plain messages.
+     */
+    readonly scheduled?: WaScheduledMessageMeta
+}
+
+/**
+ * Metadata a scheduled message carries: when the server releases it and the
+ * key that opens the sealed `conditionalRevealMessage` payload.
+ */
+export interface WaScheduledMessageMeta {
+    /** Unix seconds the server posts the sealed message at. */
+    readonly scheduledTimestampSeconds: number
+    /** Id that cancels the message / matches the reveal key. */
+    readonly revealKeyId: string
+    /** 32-byte key that opens `conditionalRevealMessage.encPayload`. */
+    readonly revealKey: Uint8Array
 }
 
 /**
@@ -938,6 +958,38 @@ export interface WaMexMessageCappingEvent extends WaMexNotificationBaseFields {
     readonly serverSentTimestamp: number | null
 }
 
+/**
+ * A scheduled message the server posted or dropped: MEX fires it when a
+ * scheduled message reaches its release time (or fails to post). Status is the
+ * server's own string (`POSTED`, error codes, …).
+ */
+export interface WaMexScheduledMessagePostEvent extends WaMexNotificationBaseFields {
+    readonly kind: 'scheduled_message_post'
+    readonly operationName: 'NotificationScheduledMessagePost'
+    /** Chat the scheduled message belongs to (`chat_jid` in the payload). */
+    readonly jid: string
+    readonly revealKeyId: string
+    readonly status: string
+}
+
+/**
+ * The reveal key for a scheduled message this account sent from another device
+ * (or the phone): MEX fires it at the scheduled time, and
+ * `decryptConditionalRevealMessage` opens the sealed message with it.
+ */
+export interface WaMexScheduledMessageRevealEvent extends WaMexNotificationBaseFields {
+    readonly kind: 'scheduled_message_reveal'
+    readonly operationName: 'NotificationScheduledMessageReveal'
+    /** Chat the scheduled message belongs to (`chat_jid` in the payload). */
+    readonly jid: string
+    /** Author of the scheduled message (`sender_user_jid` in the payload). */
+    readonly senderJid: string
+    readonly revealKeyId: string
+    readonly revealKey: Uint8Array
+    /** Unix seconds the message was scheduled for, `null` when absent. */
+    readonly scheduledTimestampSeconds: number | null
+}
+
 export interface WaMexNotificationUnknownEvent extends WaMexNotificationBaseFields {
     /** Catch-all bucket for any `operationName` without a typed variant. */
     readonly kind: 'unknown'
@@ -953,6 +1005,8 @@ export type WaMexNotificationEvent =
     | WaMexTextStatusUpdateHintEvent
     | WaMexLidChangeEvent
     | WaMexMessageCappingEvent
+    | WaMexScheduledMessagePostEvent
+    | WaMexScheduledMessageRevealEvent
     | WaMexNotificationUnknownEvent
 
 export interface WaRegistrationCodeEvent extends WaIncomingBaseEvent {

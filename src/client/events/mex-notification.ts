@@ -5,6 +5,8 @@ import type {
     WaMexNotificationEvent,
     WaMexNotificationGraphQlError,
     WaMexOwnUsernameSyncEvent,
+    WaMexScheduledMessagePostEvent,
+    WaMexScheduledMessageRevealEvent,
     WaMexTextStatusUpdateEvent,
     WaMexTextStatusUpdateHintEvent,
     WaMexUsernameDeleteEvent,
@@ -14,6 +16,7 @@ import type {
 import { WA_NODE_TAGS } from '@protocol/nodes'
 import { findNodeChild, getNodeTextContent } from '@transport/node/helpers'
 import type { BinaryNode } from '@transport/types'
+import { base64ToBytes } from '@util/bytes'
 import { tryAsNumber, tryAsRecord, tryAsString } from '@util/coercion'
 
 type MexNormalizerOutput =
@@ -25,6 +28,8 @@ type MexNormalizerOutput =
     | Omit<WaMexTextStatusUpdateHintEvent, keyof WaIncomingBaseEvent | 'errors'>
     | Omit<WaMexLidChangeEvent, keyof WaIncomingBaseEvent | 'errors'>
     | Omit<WaMexMessageCappingEvent, keyof WaIncomingBaseEvent | 'errors'>
+    | Omit<WaMexScheduledMessagePostEvent, keyof WaIncomingBaseEvent | 'errors'>
+    | Omit<WaMexScheduledMessageRevealEvent, keyof WaIncomingBaseEvent | 'errors'>
 
 type MexNormalizer = (data: unknown) => MexNormalizerOutput | null
 
@@ -147,6 +152,61 @@ function normalizeMessageCapping(data: unknown): MexNormalizerOutput | null {
     }
 }
 
+/**
+ * `<update op_name="NotificationScheduledMessagePost">` carrying
+ * `xwa2_notify_scheduled_message_post`: the server reports that a scheduled
+ * message reached (or failed to reach) its release time.
+ */
+function normalizeScheduledMessagePost(data: unknown): MexNormalizerOutput | null {
+    const payload = tryAsRecord(tryAsRecord(data)?.xwa2_notify_scheduled_message_post)
+    if (!payload) return null
+    const jid = tryAsString(payload.chat_jid)
+    const revealKeyId = tryAsString(payload.rkid)
+    const status = tryAsString(payload.status)
+    if (!jid || !revealKeyId || !status) return null
+    return {
+        kind: 'scheduled_message_post',
+        operationName: 'NotificationScheduledMessagePost',
+        jid,
+        revealKeyId,
+        status
+    }
+}
+
+/**
+ * `<update op_name="NotificationScheduledMessageReveal">` carrying
+ * `xwa2_notify_scheduled_message_reveal`: the reveal key for a scheduled
+ * message, fired at the scheduled time. The base64 `rk` must decode to the
+ * 32-byte reveal key, anything else is dropped as malformed.
+ */
+function normalizeScheduledMessageReveal(data: unknown): MexNormalizerOutput | null {
+    const payload = tryAsRecord(tryAsRecord(data)?.xwa2_notify_scheduled_message_reveal)
+    if (!payload) return null
+    const jid = tryAsString(payload.chat_jid)
+    const senderJid = tryAsString(payload.sender_user_jid)
+    const revealKeyId = tryAsString(payload.rkid)
+    const revealKeyRaw = tryAsString(payload.rk)
+    if (!jid || !senderJid || !revealKeyId || !revealKeyRaw) return null
+    let revealKey: Uint8Array
+    try {
+        revealKey = base64ToBytes(revealKeyRaw)
+    } catch {
+        return null
+    }
+    if (revealKey.length !== 32) return null
+    const scheduledTimestamp = tryAsNumber(payload.st) ?? null
+    return {
+        kind: 'scheduled_message_reveal',
+        operationName: 'NotificationScheduledMessageReveal',
+        jid,
+        senderJid,
+        revealKeyId,
+        revealKey,
+        scheduledTimestampSeconds:
+            scheduledTimestamp !== null && scheduledTimestamp > 0 ? scheduledTimestamp : null
+    }
+}
+
 const OP_NORMALIZERS: Readonly<Record<string, MexNormalizer>> = {
     UsernameSetNotification: normalizeUsernameSet,
     UsernameDeleteNotification: normalizeUsernameDelete,
@@ -155,7 +215,9 @@ const OP_NORMALIZERS: Readonly<Record<string, MexNormalizer>> = {
     TextStatusUpdateNotification: normalizeTextStatusUpdate,
     TextStatusUpdateNotificationSideSub: normalizeTextStatusUpdateHint,
     LidChangeNotification: normalizeLidChange,
-    MessageCappingInfoNotification: normalizeMessageCapping
+    MessageCappingInfoNotification: normalizeMessageCapping,
+    NotificationScheduledMessagePost: normalizeScheduledMessagePost,
+    NotificationScheduledMessageReveal: normalizeScheduledMessageReveal
 }
 
 type DistributiveOmit<T, K extends keyof never> = T extends unknown ? Omit<T, K> : never
