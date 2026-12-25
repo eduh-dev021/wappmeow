@@ -36,7 +36,7 @@ export const NIBBLE_ALPHABET = Object.freeze([
     '9',
     '-',
     '.',
-    '\uFFFD',
+    ':',
     '\uFFFD',
     '\uFFFD',
     '\uFFFD'

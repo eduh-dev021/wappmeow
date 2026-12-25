@@ -81,3 +81,20 @@ test('decodeBinaryNodeStanza rejects stream end marker', async () => {
         /stream end stanza is not a binary node/
     )
 })
+
+test('packed nibble 12 decodes as colon (whatsmeow #1404 parity)', () => {
+    // '1234' packs as nibbles 1|2 3|4; patch the first packed byte to nibbles
+    // 1|12 so the decode side must surface nibble 12 as ':'. WA Web packs it
+    // that way even though this encoder never writes it (parity with whatsmeow).
+    const source: BinaryNode = { tag: 'x', attrs: { a: '1234' } }
+    const encoded = Uint8Array.from(encodeBinaryNode(source))
+    const packed = encoded.indexOf(0x12)
+    assert.ok(
+        packed > 2 && encoded[packed - 2] === 0xff,
+        'expected a nibble-packed value (NIBBLE_8 token, length byte, packed pairs)'
+    )
+    encoded[packed] = 0x1c
+
+    const decoded = decodeBinaryNode(encoded)
+    assert.equal(decoded.attrs.a, '1:34')
+})
