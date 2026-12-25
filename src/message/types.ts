@@ -232,6 +232,19 @@ export interface WaSendPollVoteMessage extends WaSendMessageContextInfo {
     readonly senderTimestampMs?: number
 }
 
+/**
+ * Appends a new option to a poll that `allowAddOption` opened for member
+ * options (Baileys `addPollOption` parity): a `pollAddOptionMessage` sealed as
+ * a `secretEncryptedMessage` under the poll's use-case secret, associated to
+ * the poll through `messageContextInfo.messageAssociation`.
+ */
+export interface WaSendPollAddOptionMessage extends WaSendMessageContextInfo {
+    readonly type: 'poll-add-option'
+    readonly poll: WaSendPollParent
+    /** The option name to append to the poll. */
+    readonly optionName: string
+}
+
 export interface WaSendEventLocation {
     readonly latitude: number
     readonly longitude: number
@@ -390,6 +403,7 @@ export type WaSendTypedMessage =
     | WaSendKeepMessage
     | WaSendPollMessage
     | WaSendPollVoteMessage
+    | WaSendPollAddOptionMessage
     | WaSendEventMessage
     | WaSendEventResponseMessage
     | WaSendThemeMessage

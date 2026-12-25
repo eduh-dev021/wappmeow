@@ -9,6 +9,7 @@ import type {
     WaSendMediaMessage,
     WaSendMessageContent,
     WaSendPinMessage,
+    WaSendPollAddOptionMessage,
     WaSendPollMessage,
     WaSendPollVoteMessage,
     WaSendReactionMessage,
@@ -208,6 +209,19 @@ export function isSendPollVoteMessage(content: unknown): content is WaSendPollVo
     )
 }
 
+export function isSendPollAddOptionMessage(
+    content: unknown
+): content is WaSendPollAddOptionMessage {
+    return (
+        !!content &&
+        typeof content === 'object' &&
+        'type' in content &&
+        content.type === 'poll-add-option' &&
+        'poll' in content &&
+        'optionName' in content
+    )
+}
+
 export function isSendEventMessage(content: unknown): content is WaSendEventMessage {
     return (
         !!content &&
@@ -242,6 +256,7 @@ export function isSendTypedMessage(content: unknown): content is WaSendTypedMess
         isSendKeepMessage(content) ||
         isSendPollMessage(content) ||
         isSendPollVoteMessage(content) ||
+        isSendPollAddOptionMessage(content) ||
         isSendEventMessage(content) ||
         isSendEventResponseMessage(content) ||
         isSendThemeMessage(content) ||
@@ -252,8 +267,12 @@ export function isSendTypedMessage(content: unknown): content is WaSendTypedMess
 
 export function isSendAddonCryptoMessage(
     content: unknown
-): content is WaSendPollVoteMessage | WaSendEventResponseMessage {
-    return isSendPollVoteMessage(content) || isSendEventResponseMessage(content)
+): content is WaSendPollVoteMessage | WaSendEventResponseMessage | WaSendPollAddOptionMessage {
+    return (
+        isSendPollVoteMessage(content) ||
+        isSendEventResponseMessage(content) ||
+        isSendPollAddOptionMessage(content)
+    )
 }
 
 const VIEW_ONCE_MEDIA_FIELDS = [

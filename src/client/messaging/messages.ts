@@ -43,6 +43,7 @@ import {
     isSendEventResponseMessage,
     isSendKeepMessage,
     isSendPinMessage,
+    isSendPollAddOptionMessage,
     isSendPollMessage,
     isSendPollVoteMessage,
     isSendReactionMessage,
@@ -92,6 +93,7 @@ import type {
     WaSendMediaMessage,
     WaSendMessageContent,
     WaSendPinMessage,
+    WaSendPollAddOptionMessage,
     WaSendPollMessage,
     WaSendPollVoteMessage,
     WaSendReactionMessage,
@@ -382,12 +384,56 @@ async function buildPollVoteMessage(
     }
 }
 
+async function buildPollAddOptionMessage(
+    content: WaSendPollAddOptionMessage,
+    ctx?: WaBuildMessageContext
+): Promise<Proto.IMessage> {
+    requireCtxField(ctx, 'meJid', 'poll-add-option')
+    if (!content.optionName) {
+        throw new Error('poll-add-option requires an option name')
+    }
+    const targetMessageKey = buildMessageKey(
+        ctx!.to,
+        content.poll.fromMe,
+        content.poll.id,
+        content.poll.participant
+    )
+    const payload = proto.Message.encode({
+        pollAddOptionMessage: {
+            pollCreationMessageKey: targetMessageKey,
+            addOption: { optionName: content.optionName }
+        }
+    }).finish()
+    const { encPayload, encIv } = await encryptAddonForOutgoing({
+        messageSecret: content.poll.messageSecret,
+        parentStanzaId: content.poll.id,
+        parentMsgOriginalSender: toUserJid(content.poll.authorJid),
+        modificationSender: toUserJid(ctx!.meJid!),
+        modificationType: WA_USE_CASE_SECRET_MODIFICATION_TYPES.POLL_ADD_OPTION,
+        payload
+    })
+    return {
+        secretEncryptedMessage: {
+            targetMessageKey,
+            secretEncType: proto.Message.SecretEncryptedMessage.SecretEncType.POLL_ADD_OPTION,
+            encPayload,
+            encIv
+        },
+        messageContextInfo: {
+            messageSecret: await randomBytesAsync(32),
+            messageAssociation: {
+                associationType: proto.MessageAssociation.AssociationType.POLL_ADD_OPTION,
+                parentMessageKey: targetMessageKey
+            }
+        }
+    }
+}
+
 async function buildEventResponseMessage(
     content: WaSendEventResponseMessage,
     serverClock: ServerClock,
     ctx?: WaBuildMessageContext
-): Promise<Proto.IMessage> {
-    requireCtxField(ctx, 'outgoingStanzaId', 'event-response')
+): Promise<Proto.IMessage> {    requireCtxField(ctx, 'outgoingStanzaId', 'event-response')
     requireCtxField(ctx, 'meJid', 'event-response')
     const responseProto: Proto.Message.IEventResponseMessage = {
         response: EVENT_RESPONSE_ENUM[content.response],
@@ -496,6 +542,9 @@ async function buildTypedMessageContent(
     if (isSendEventMessage(content)) return { message: buildEventMessage(content) }
     if (isSendPollVoteMessage(content)) {
         return { message: await buildPollVoteMessage(content, options.serverClock, ctx) }
+    }
+    if (isSendPollAddOptionMessage(content)) {
+        return { message: await buildPollAddOptionMessage(content, ctx) }
     }
     if (isSendEventResponseMessage(content)) {
         return { message: await buildEventResponseMessage(content, options.serverClock, ctx) }

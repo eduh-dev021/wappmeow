@@ -7,6 +7,12 @@ import { createAppStateSyncKeyProtocol } from '@client/messaging/key-protocol'
 import { buildMediaMessageContent, type WaMediaMessageOptions } from '@client/messaging/messages'
 import type { WaGroupEvent, WaGroupEventAction } from '@client/types'
 import { createNoopLogger } from '@infra/log/types'
+import {
+    decodeAddonPlaintext,
+    decryptAddonPayload,
+    identifyEncryptedAddon
+} from '@message/crypto/addon-crypto'
+import { WA_USE_CASE_SECRET_MODIFICATION_TYPES } from '@message/crypto/use-case-secret'
 import type { WaSendMessageContent } from '@message/types'
 import { proto, type Proto } from '@proto'
 import { WaGroupMetadataMemoryStore } from '@store/memory/group-metadata.store'
@@ -1188,4 +1194,77 @@ test('buildMediaMessageContent leaves a raw proto message and its messageContext
     const built = await buildMediaMessageContent(BUILD_OPTIONS, raw)
 
     assert.equal(built.message, raw)
+})
+
+test('buildMediaMessageContent seals poll-add-option and round-trips through the addon decoder', async () => {
+    const messageSecret = new Uint8Array(32).fill(11)
+    const built = await buildMediaMessageContent(
+        BUILD_OPTIONS,
+        {
+            type: 'poll-add-option',
+            poll: {
+                id: 'POLL_PARENT',
+                fromMe: false,
+                authorJid: '551100000000@s.whatsapp.net',
+                participant: '551100000000@s.whatsapp.net',
+                messageSecret
+            },
+            optionName: 'Sextou'
+        },
+        {
+            to: '551122222222@s.whatsapp.net',
+            outgoingStanzaId: 'OUT_ADD',
+            meJid: '551199999999@s.whatsapp.net'
+        }
+    )
+
+    const sealed = built.message.secretEncryptedMessage
+    assert.ok(sealed)
+    assert.equal(sealed.secretEncType, proto.Message.SecretEncryptedMessage.SecretEncType.POLL_ADD_OPTION)
+    assert.equal(sealed.targetMessageKey?.id, 'POLL_PARENT')
+    assert.equal(sealed.targetMessageKey?.remoteJid, '551122222222@s.whatsapp.net')
+    assert.equal(sealed.encIv?.byteLength, 12)
+    assert.equal(
+        built.message.messageContextInfo?.messageAssociation?.associationType,
+        proto.MessageAssociation.AssociationType.POLL_ADD_OPTION
+    )
+    assert.equal(built.message.messageContextInfo?.messageSecret?.byteLength, 32)
+
+    const identified = identifyEncryptedAddon(built.message)
+    assert.ok(identified && identified.kind === 'poll_add_option')
+    const plaintext = await decryptAddonPayload({
+        messageSecret,
+        stanzaId: 'POLL_PARENT',
+        parentMsgOriginalSender: '551100000000@s.whatsapp.net',
+        modificationSender: '551199999999@s.whatsapp.net',
+        modificationType: WA_USE_CASE_SECRET_MODIFICATION_TYPES.POLL_ADD_OPTION,
+        ciphertext: sealed.encPayload!,
+        iv: sealed.encIv!
+    })
+    const decoded = decodeAddonPlaintext('poll_add_option', plaintext)
+    assert.equal(decoded.kind, 'poll_add_option')
+    assert.equal(decoded.message.pollAddOptionMessage?.addOption?.optionName, 'Sextou')
+    assert.equal(
+        decoded.message.pollAddOptionMessage?.pollCreationMessageKey?.id,
+        'POLL_PARENT'
+    )
+
+    await assert.rejects(
+        () =>
+            buildMediaMessageContent(
+                BUILD_OPTIONS,
+                {
+                    type: 'poll-add-option',
+                    poll: {
+                        id: 'P',
+                        fromMe: false,
+                        authorJid: 'a',
+                        messageSecret
+                    },
+                    optionName: ''
+                },
+                { to: 'x', outgoingStanzaId: 'OUT', meJid: '551199999999@s.whatsapp.net' }
+            ),
+        /option name/
+    )
 })
