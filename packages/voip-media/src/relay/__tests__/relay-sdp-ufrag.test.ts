@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import type { RelayInfo } from '../relay-info.js'
-import { modifySdpForRelay } from '../sdp.js'
+import { credenciaisIceDoRelay, credencialIceValida, modifySdpForRelay } from '../sdp.js'
 
 function relayInfoWithCredentials(
     token: string,
@@ -88,23 +88,57 @@ test('modifySdpForRelay stamps a=ice-pwd with the relay <key>', () => {
     assert.equal(match[1], 'relay-key')
 })
 
-/* An auth_token oversized is not a valid ICE ufrag; the endpoint token remains the relay credential. */
-test('a auth_token oversized falls back to the valid token without truncation', () => {
+/* A credencial não é medida nem reescrita aqui: o WA Web carimba `authToken || token` como
+   veio, e quem rejeita o que não serve ao ICE é a guarda do dialer, antes do
+   setRemoteDescription. Um auth_token de 260 chars chega inteiro no SDP e falha lá. */
+test('an oversized auth_token is stamped as it came, for the guard to reject', () => {
     const oversizedToken = 'T'.repeat(260)
     const relayInfo = relayInfoWithCredentials('token-value', oversizedToken, 'relay-key')
     const sdp = callModifySdpForRelay(baseOfferSdp(), relayInfo)
 
     const match = sdp.match(/a=ice-ufrag:([^\r\n]+)/)
     assert.ok(match)
-    assert.equal(match[1], 'token-value')
+    assert.equal(match[1], oversizedToken)
+    assert.equal(match[1].length, 260)
+
+    const credenciais = credenciaisIceDoRelay(relayInfo)
+    assert.equal(credencialIceValida(credenciais.iceUfrag, credenciais.icePwd), false)
 })
 
-test('a token oversized sem authToken válido interrompe antes de montar SDP inválido', () => {
+/* O caso do relay_lost real: sem auth_token na tabela, sobrava o token de allocate de 260
+   chars como ufrag e o setRemoteDescription estourava com erro criptico. Sem truncar nem
+   inventar, a guarda agora rejeita a perna antes, com a causa legível. */
+test('an oversized token without authToken reaches the guard without truncation', () => {
     const oversizedToken = 'T'.repeat(260)
     const relayInfo = relayInfoWithCredentials(oversizedToken, undefined, 'relay-key')
+    const sdp = callModifySdpForRelay(baseOfferSdp(), relayInfo)
 
-    assert.throws(
-        () => callModifySdpForRelay(baseOfferSdp(), relayInfo),
-        /relay ICE credential invalid:.*authTokenLength=0.*tokenLength=260/
+    const match = sdp.match(/a=ice-ufrag:([^\r\n]+)/)
+    assert.ok(match)
+    assert.equal(match[1], oversizedToken)
+    assert.equal(match[1].length, 260)
+})
+
+test('credencialIceValida accepts a ufrag of 4 to 256 and a pwd of 22 to 256', () => {
+    assert.equal(credencialIceValida('abcd', 'p'.repeat(22)), true)
+    assert.equal(credencialIceValida('a'.repeat(256), 'p'.repeat(256)), true)
+    assert.equal(credencialIceValida('abc', 'p'.repeat(22)), false)
+    assert.equal(credencialIceValida('a'.repeat(257), 'p'.repeat(22)), false)
+    assert.equal(credencialIceValida('abcd', 'p'.repeat(21)), false)
+    assert.equal(credencialIceValida('abcd', 'p'.repeat(257)), false)
+})
+
+test('credenciaisIceDoRelay prefers the auth_token and falls back to the token, inventing nothing', () => {
+    assert.deepEqual(credenciaisIceDoRelay(relayInfoWithCredentials('tok', 'auth', 'key')), {
+        iceUfrag: 'auth',
+        icePwd: 'key'
+    })
+    assert.deepEqual(
+        credenciaisIceDoRelay(relayInfoWithCredentials('tok', undefined, 'key')),
+        { iceUfrag: 'tok', icePwd: 'key' }
     )
+    assert.deepEqual(credenciaisIceDoRelay(relayInfoWithCredentials('', undefined, 'key')), {
+        iceUfrag: '',
+        icePwd: 'key'
+    })
 })

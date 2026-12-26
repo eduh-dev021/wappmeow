@@ -24,10 +24,13 @@ export const CALL_TIMELINE: readonly string[] = [
     'debug relay leg answered {"connectionId":"10.0.0.4:3478#4","port":3478,"rttMs":0,"firstPacket":"STUN wa-pong request (0x0802, 20B)"}',
     'event answered relay-4 0',
     'debug sdp relay candidate configured {"connectionId":"10.0.0.1:3480#1","candidate":"10.0.0.1:3480","authTokenSize":0}',
+    'debug sdp relay: credenciais antes do setRemoteDescription {"connectionId":"10.0.0.1:3480#1","ufragTipo":"string","ufragTamanho":7,"ufragOrigem":"auth_token","pwdTipo":"string","pwdTamanho":23,"rawAuthTokenTamanho":0,"tokenId":null,"authTokenId":"1","tokensRecebidos":null,"authTokensRecebidos":null}',
     'dial webrtc 10.0.0.1:3480 #0',
     'debug sdp relay candidate configured {"connectionId":"10.0.0.2:3480#2","candidate":"10.0.0.2:3480","authTokenSize":0}',
+    'debug sdp relay: credenciais antes do setRemoteDescription {"connectionId":"10.0.0.2:3480#2","ufragTipo":"string","ufragTamanho":7,"ufragOrigem":"auth_token","pwdTipo":"string","pwdTamanho":23,"rawAuthTokenTamanho":0,"tokenId":null,"authTokenId":"2","tokensRecebidos":null,"authTokensRecebidos":null}',
     'dial webrtc 10.0.0.2:3480 #1',
     'debug sdp relay candidate configured {"connectionId":"10.0.0.3:3480#3","candidate":"10.0.0.3:3480","authTokenSize":0}',
+    'debug sdp relay: credenciais antes do setRemoteDescription {"connectionId":"10.0.0.3:3480#3","ufragTipo":"string","ufragTamanho":7,"ufragOrigem":"auth_token","pwdTipo":"string","pwdTamanho":23,"rawAuthTokenTamanho":0,"tokenId":null,"authTokenId":"3","tokensRecebidos":null,"authTokensRecebidos":null}',
     'dial webrtc 10.0.0.3:3480 #2',
     'debug sctp data channel open {"connectionId":"10.0.0.1:3480#1"}',
     'send webrtc 10.0.0.1:3480 #0 stun:0x0001:108',
@@ -154,6 +157,7 @@ export const CALL_TIMELINE: readonly string[] = [
     'warn sctp connection failed {"connectionId":"10.0.0.2:3480#2","reason":"relay_port_unanswered"}',
     'close webrtc 10.0.0.2:3480 #1',
     'debug sdp relay candidate configured {"connectionId":"10.0.0.2:3478#2","candidate":"10.0.0.2:3478","authTokenSize":0}',
+    'debug sdp relay: credenciais antes do setRemoteDescription {"connectionId":"10.0.0.2:3478#2","ufragTipo":"string","ufragTamanho":7,"ufragOrigem":"auth_token","pwdTipo":"string","pwdTamanho":23,"rawAuthTokenTamanho":0,"tokenId":null,"authTokenId":"2","tokensRecebidos":null,"authTokensRecebidos":null}',
     'dial webrtc 10.0.0.2:3478 #3',
     'debug sctp data channel open {"connectionId":"10.0.0.2:3478#2"}',
     'send webrtc 10.0.0.2:3478 #3 stun:0x0001:108',
@@ -205,6 +209,7 @@ export const CALL_TIMELINE: readonly string[] = [
     'close webrtc 10.0.0.3:3480 #2',
     'send webrtc 10.0.0.2:3478 #3 stun:0x0801:20',
     'debug sdp relay candidate configured {"connectionId":"10.0.0.3:3478#3","candidate":"10.0.0.3:3478","authTokenSize":0}',
+    'debug sdp relay: credenciais antes do setRemoteDescription {"connectionId":"10.0.0.3:3478#3","ufragTipo":"string","ufragTamanho":7,"ufragOrigem":"auth_token","pwdTipo":"string","pwdTamanho":23,"rawAuthTokenTamanho":0,"tokenId":null,"authTokenId":"3","tokensRecebidos":null,"authTokensRecebidos":null}',
     'dial webrtc 10.0.0.3:3478 #4',
     'debug sctp relay configured, waiting for ice {"connectionId":"10.0.0.3:3478#3"}',
     '== layers t=5100 received=49',
@@ -310,6 +315,7 @@ export const CALL_TIMELINE: readonly string[] = [
     'debug relay leg answered {"connectionId":"10.1.0.1:3478#5","port":3478,"rttMs":0,"firstPacket":"STUN wa-pong request (0x0802, 20B)"}',
     'event answered relay-5 0',
     'debug sdp relay candidate configured {"connectionId":"10.0.0.1:3480#1","candidate":"10.0.0.1:3480","authTokenSize":0}',
+    'debug sdp relay: credenciais antes do setRemoteDescription {"connectionId":"10.0.0.1:3480#1","ufragTipo":"string","ufragTamanho":7,"ufragOrigem":"auth_token","pwdTipo":"string","pwdTamanho":26,"rawAuthTokenTamanho":0,"tokenId":null,"authTokenId":"1","tokensRecebidos":null,"authTokensRecebidos":null}',
     'dial webrtc 10.0.0.1:3480 #5',
     'debug sctp data channel open {"connectionId":"10.0.0.1:3480#1"}',
     'send webrtc 10.0.0.1:3480 #5 stun:0x0001:108',
@@ -636,6 +642,7 @@ export const CALL_TIMELINE: readonly string[] = [
     'close webrtc 10.0.0.1:3480 #5',
     'debug sctp connecting to relay {"connectionId":"10.0.0.1:3480#1","relayName":"relay-1","transport":"webrtc","generation":1}',
     'debug sdp relay candidate configured {"connectionId":"10.0.0.1:3480#1","candidate":"10.0.0.1:3480","authTokenSize":0}',
+    'debug sdp relay: credenciais antes do setRemoteDescription {"connectionId":"10.0.0.1:3480#1","ufragTipo":"string","ufragTamanho":7,"ufragOrigem":"auth_token","pwdTipo":"string","pwdTamanho":26,"rawAuthTokenTamanho":0,"tokenId":null,"authTokenId":"1","tokensRecebidos":null,"authTokensRecebidos":null}',
     'dial webrtc 10.0.0.1:3480 #6',
     'debug sctp data channel open {"connectionId":"10.0.0.1:3480#1"}',
     'send webrtc 10.0.0.1:3480 #6 stun:0x0001:108',
@@ -746,6 +753,7 @@ export const CALL_TIMELINE: readonly string[] = [
     '== end t=57000 received=289'
 ]
 
+/** The timelines `relay-timeline.test.ts` expects, recorded from the relay before its split. */
 export const TRACE_TIMELINE: readonly string[] = [
     '== offer t=0 received=0',
     'debug sctp ssrc set',
@@ -770,6 +778,7 @@ export const TRACE_TIMELINE: readonly string[] = [
     'trace sctp relay receive',
     'trace stun pong received',
     'debug sdp relay candidate configured',
+    'debug sdp relay: credenciais antes do setRemoteDescription',
     'dial webrtc 10.0.0.1:3480 #0',
     'debug sctp data channel open',
     'send webrtc 10.0.0.1:3480 #0 stun:0x0001:108',

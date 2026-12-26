@@ -332,7 +332,8 @@ function endpoint(ip: string, id: number, overrides: Record<string, unknown> = {
         token: `token-${id}`,
         authToken: `ufrag-${id}`,
         rawToken: new Uint8Array([id, 2, 3]),
-        key: `key-${id}`,
+        /* Tamanho que o ICE aceita como pwd: a guarda do dialer rejeita chaves mais curtas. */
+        key: `key-${id}-00000000000000000`,
         relayId: id,
         name: `relay-${id}`,
         authTokenId: String(id),
@@ -394,7 +395,7 @@ async function runCallScenario(t: TestContext): Promise<string[]> {
     await relay.configureRelays(
         [
             endpoint(R1, 4, { transport: 'raw-udp', token: 'next', rawToken: new Uint8Array([9]) }),
-            endpoint(W1, 1, { key: 'key-next' }),
+            endpoint(W1, 1, { key: 'key-next-00000000000000000' }),
             endpoint(R2, 5, { transport: 'raw-udp' })
         ],
         { generation: 1 }

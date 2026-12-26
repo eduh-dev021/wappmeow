@@ -44,6 +44,10 @@ export function toRelayConfigs(
             relayId: ep.relayId,
             name: ep.name || `${ep.ip}:${port}`,
             authTokenId: ep.authTokenId,
+            /* Diagnóstico das credenciais, sem valores: índices e quantidades recebidas. */
+            tokenId: ep.tokenId,
+            tokenCount: ep.tokenCount,
+            authTokenCount: ep.authTokenCount,
             originalPort: ep.port,
             transport: ep.transport
         }

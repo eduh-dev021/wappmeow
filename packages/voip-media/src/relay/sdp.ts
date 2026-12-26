@@ -14,32 +14,43 @@ function addRelayCandidate(sdp: string, ip: string, port: number): string {
     return modified
 }
 
-function isValidIceUfrag(value: string | undefined): value is string {
-    return typeof value === 'string' && value.length >= 4 && value.length <= 256
+/* As credenciais do ICE que o relay espera: o ufrag é o auth_token do endpoint e, quando o
+   relay não enviou um, o token de allocate — o mesmo `authToken ?? token` que o WA Web aplica
+   (WAWebVoipRelayConnectionUtils); o pwd é a chave do relay. Nada é inventado nem truncado:
+   o relay exige a credencial exata. */
+export function credenciaisIceDoRelay(relayInfo: RelayInfo): {
+    iceUfrag: string
+    icePwd: string
+} {
+    return {
+        iceUfrag: relayInfo.authToken || relayInfo.token || '',
+        icePwd: relayInfo.key || ''
+    }
+}
+
+/* O ICE do WebRTC aceita ufrag de 4 a 256 caracteres e pwd de 22 a 256: fora disso o
+   setRemoteDescription falha com um erro criptico, então a validação é explícita aqui. */
+export function credencialIceValida(iceUfrag: string, icePwd: string): boolean {
+    return (
+        typeof iceUfrag === 'string' &&
+        iceUfrag.length >= 4 &&
+        iceUfrag.length <= 256 &&
+        typeof icePwd === 'string' &&
+        icePwd.length >= 22 &&
+        icePwd.length <= 256
+    )
 }
 
 /**
- * Stamps the relay's credentials onto the SDP answer: `ice-ufrag` carries the valid relay token
- * (`authToken` when it fits ICE, otherwise `token`) and `ice-pwd` its key.
+ * Stamps the relay's credentials onto the SDP answer: `ice-ufrag` carries the relay token
+ * (`authToken || token`) and `ice-pwd` its key, both measured as required by the relay.
  */
 export function modifySdpForRelay(sdp: string, relayInfo: RelayInfo): string {
-    const iceUfrag = isValidIceUfrag(relayInfo.authToken)
-        ? relayInfo.authToken
-        : isValidIceUfrag(relayInfo.token)
-          ? relayInfo.token
-          : undefined
-
-    if (!iceUfrag) {
-        throw new Error(
-            `relay ICE credential invalid: authTokenType=${typeof relayInfo.authToken}; authTokenLength=${relayInfo.authToken?.length ?? 0}; tokenType=${typeof relayInfo.token}; tokenLength=${relayInfo.token?.length ?? 0}`
-        )
-    }
-
     let modified = sdp
 
     modified = modified.replace(/a=setup:actpass/g, 'a=setup:passive')
 
-    const icePwd = relayInfo.key
+    const { iceUfrag, icePwd } = credenciaisIceDoRelay(relayInfo)
     modified = modified.replace(/a=ice-ufrag:[^\r\n]+/g, `a=ice-ufrag:${iceUfrag}`)
     modified = modified.replace(/a=ice-pwd:[^\r\n]+/g, `a=ice-pwd:${icePwd}`)
 

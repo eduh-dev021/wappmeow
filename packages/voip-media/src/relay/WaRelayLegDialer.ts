@@ -11,7 +11,12 @@ import {
     type RawUdpLeg,
     type RawUdpLegOptions
 } from './leg.js'
-import { modifySdpForRelay, readIceUfrag } from './sdp.js'
+import {
+    credenciaisIceDoRelay,
+    credencialIceValida,
+    modifySdpForRelay,
+    readIceUfrag
+} from './sdp.js'
 import { classifyPacket } from './stun.js'
 
 const CONNECTION_TIMEOUT = 20000
@@ -63,7 +68,6 @@ export class WaRelayLegDialer {
     async dial(conn: Connection): Promise<void> {
         const connectionId = conn.id
         const relayInfo = conn.relayInfo
-        let diagnostic = ''
 
         if (relayInfo.transport === 'raw-udp' && this.createRawUdpLeg) {
             this.openRawUdpLeg(conn, this.createRawUdpLeg)
@@ -263,52 +267,34 @@ export class WaRelayLegDialer {
                 authTokenSize: relayInfo.rawAuthToken?.length ?? 0
             })
 
-            const remoteUfrag = /a=ice-ufrag:([^\r\n]*)/.exec(modifiedSdp)?.[1]
-            const remotePwd = /a=ice-pwd:([^\r\n]*)/.exec(modifiedSdp)?.[1]
-            const ufragSource =
-                typeof relayInfo.authToken === 'string' && relayInfo.authToken.length >= 4 && relayInfo.authToken.length <= 256
-                    ? 'authToken'
-                    : typeof relayInfo.token === 'string' && relayInfo.token.length >= 4 && relayInfo.token.length <= 256
-                      ? 'token'
-                      : 'invalid-original'
-            diagnostic = JSON.stringify({
+            /* Diagnóstico das credenciais antes do setRemoteDescription: tipos, tamanhos,
+               índices e quantidades recebidas do relay; os valores em si não são logados. */
+            const credenciais = credenciaisIceDoRelay(relayInfo)
+            const origemUfrag = relayInfo.authToken
+                ? 'auth_token'
+                : relayInfo.token
+                  ? 'token'
+                  : 'ausente'
+            this.logger.debug('sdp relay: credenciais antes do setRemoteDescription', {
                 connectionId,
-                ufragSource,
-                ufragType: typeof remoteUfrag,
-                ufragLength: remoteUfrag?.length ?? 0,
-                ufragValid: typeof remoteUfrag === 'string' && remoteUfrag.length >= 4 && remoteUfrag.length <= 256,
-                pwdType: typeof remotePwd,
-                pwdLength: remotePwd?.length ?? 0,
+                ufragTipo: typeof credenciais.iceUfrag,
+                ufragTamanho: credenciais.iceUfrag.length,
+                ufragOrigem: origemUfrag,
+                pwdTipo: typeof credenciais.icePwd,
+                pwdTamanho: credenciais.icePwd.length,
+                rawAuthTokenTamanho: relayInfo.rawAuthToken?.length ?? 0,
                 tokenId: relayInfo.tokenId ?? null,
                 authTokenId: relayInfo.authTokenId ?? null,
-                tokenType: typeof relayInfo.token,
-                tokenLength: relayInfo.token?.length ?? 0,
-                authTokenType: typeof relayInfo.authToken,
-                authTokenLength: relayInfo.authToken?.length ?? 0,
-                rawTokenLength: relayInfo.rawToken?.length ?? 0,
-                rawAuthTokenLength: relayInfo.rawAuthToken?.length ?? 0,
-                tokenCount: relayInfo.tokenCount ?? 0,
-                authTokenCount: relayInfo.authTokenCount ?? 0
+                tokensRecebidos: relayInfo.tokenCount ?? null,
+                authTokensRecebidos: relayInfo.authTokenCount ?? null
             })
-            this.logger.info('diagnóstico de credenciais ICE do relay', {
-                connectionId,
-                ufragSource,
-                ufragType: typeof remoteUfrag,
-                ufragLength: remoteUfrag?.length ?? 0,
-                ufragValid: typeof remoteUfrag === 'string' && remoteUfrag.length >= 4 && remoteUfrag.length <= 256,
-                pwdType: typeof remotePwd,
-                pwdLength: remotePwd?.length ?? 0,
-                tokenId: relayInfo.tokenId,
-                authTokenId: relayInfo.authTokenId,
-                tokenType: typeof relayInfo.token,
-                tokenLength: relayInfo.token?.length ?? 0,
-                authTokenType: typeof relayInfo.authToken,
-                authTokenLength: relayInfo.authToken?.length ?? 0,
-                rawTokenLength: relayInfo.rawToken?.length ?? 0,
-                rawAuthTokenLength: relayInfo.rawAuthToken?.length ?? 0,
-                tokenCount: relayInfo.tokenCount ?? 0,
-                authTokenCount: relayInfo.authTokenCount ?? 0
-            })
+            /* Credencial ausente ou fora dos limites do ICE não é inventada nem truncada: a
+               perna falha aqui, com a causa legível, em vez de estourar no setRemoteDescription. */
+            if (!credencialIceValida(credenciais.iceUfrag, credenciais.icePwd)) {
+                throw new Error(
+                    `relay ICE credential invalid: ufragLength=${credenciais.iceUfrag.length}; pwdLength=${credenciais.icePwd.length}; ufragOrigem=${origemUfrag}; tokenId=${relayInfo.tokenId ?? 'null'}; authTokenId=${relayInfo.authTokenId ?? 'null'}; tokensRecebidos=${relayInfo.tokenCount ?? 'null'}; authTokensRecebidos=${relayInfo.authTokenCount ?? 'null'}`
+                )
+            }
 
             await whileDialling(
                 pc.setRemoteDescription({
@@ -327,8 +313,7 @@ export class WaRelayLegDialer {
                 connectionId,
                 message: toError(err).message
             })
-            const message = toError(err).message.replace(/[\r\n]+/g, ' ').slice(0, 500)
-            this.onFailure(conn, diagnostic ? `connection_error: ${message}; diagnostic=${diagnostic}` : `connection_error: ${message}`)
+            this.onFailure(conn, 'connection_error')
         } finally {
             conn.abortDial = null
         }

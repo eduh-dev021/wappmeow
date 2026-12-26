@@ -194,7 +194,9 @@ export function endpoint(ip: string, overrides: EndpointOverrides = {}) {
         originalPort: ADVERTISED_PORT,
         token: overrides.token ?? 'token',
         rawToken: overrides.rawToken ?? new Uint8Array([1, 2, 3]),
-        key: 'relay-key',
+        /* Uma chave com o tamanho que o ICE de um leg WebRTC aceita: a guarda do dialer
+           rejeita pwd mais curto, e um fixture de mentira não pode derrubar a perna. */
+        key: 'relay-key-00000000000000000',
         relayId: overrides.relayId ?? 1,
         name: ip,
         transport: overrides.transport
@@ -337,7 +339,7 @@ export async function dialWebRtcLeg(t: TestContext) {
         token: 'token-text',
         authToken,
         rawToken,
-        key: overrides.key ?? 'relay-key',
+        key: overrides.key ?? 'relay-key-00000000000000000',
         relayId: 0,
         authTokenId: overrides.authTokenId ?? '0'
     })

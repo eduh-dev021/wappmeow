@@ -162,7 +162,7 @@ test('a WebRTC leg whose relay key changes is redialled with a warning', async (
     const { relay, dialled, descriptor, warnings } = await dialWebRtcLeg(t)
 
     await relay.configureRelays(
-        [descriptor('ufrag-13', new Uint8Array(187).fill(0x14), { key: 'other-key' })],
+        [descriptor('ufrag-13', new Uint8Array(187).fill(0x14), { key: 'other-key-00000000000000000' })],
         { generation: 2 }
     )
     await flush()

@@ -101,7 +101,6 @@ export function planRelayInfos(
             id: connectionId,
             ip: relay.ip,
             port,
-            tokenId: relay.tokenId,
             token: relay.token,
             authToken: relay.authToken,
             rawAuthToken: relay.rawAuthToken,
@@ -110,6 +109,10 @@ export function planRelayInfos(
             relayId: relay.relayId,
             name: relay.name || 'unknown',
             authTokenId: relay.authTokenId,
+            /* Diagnóstico das credenciais, sem valores: índices e quantidades recebidas. */
+            tokenId: relay.tokenId,
+            tokenCount: relay.tokenCount,
+            authTokenCount: relay.authTokenCount,
             fallbackPort: otherPort !== port ? otherPort : undefined,
             transport
         })

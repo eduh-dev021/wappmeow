@@ -20,29 +20,54 @@ const IPV6_ENDPOINT_BYTES = 18
 /** An IPv4 block followed by an IPv6 block: one relay reachable over both families. */
 const DUAL_STACK_ENDPOINT_BYTES = IPV4_ENDPOINT_BYTES + IPV6_ENDPOINT_BYTES
 
+/* Limite de índices aceitos nas tabelas de credenciais: o relay não é confiável, então um
+   id gigante não pode forçar uma alocação arbitrariamente grande. */
+const MAXIMO_TOKENS_RELAY = 64
+
 function parseFlagAttr(value: string | undefined): boolean | undefined {
     if (value === undefined) return undefined
     return value === '1' || value === 'true'
 }
 
-function decodeCredentialContent(content: Uint8Array | string): {
-    text: string
-    raw?: Uint8Array
+/* Uma tabela de credenciais do relay (<token> ou <auth_token>): o atributo id escolhe o
+   slot e, sem id, o nó ocupa o próximo slot livre (spec WACRG, relay-candidates). Slots
+   nunca enviados ficam ausentes, então um índice que aponta para um deles não acha nada. */
+function lerTabelaIndexada(
+    conteudo: readonly BinaryNode[],
+    tag: string
+): {
+    textos: (string | undefined)[]
+    brutos: (Uint8Array | undefined)[]
+    recebidos: number
 } {
-    if (content instanceof Uint8Array) {
-        return { text: bytesToBase64(content), raw: new Uint8Array(content) }
-    }
-
-    const value = String(content).trim()
-    if (value.length > 0 && value.length % 2 === 0 && /^[0-9a-f]+$/i.test(value)) {
-        const raw = new Uint8Array(value.length / 2)
-        for (let index = 0; index < raw.length; index++) {
-            raw[index] = parseInt(value.slice(index * 2, index * 2 + 2), 16)
+    const textos: (string | undefined)[] = []
+    const brutos: (Uint8Array | undefined)[] = []
+    let recebidos = 0
+    for (const rcNode of conteudo) {
+        if (rcNode.tag !== tag || !rcNode.content) continue
+        const idLido = rcNode.attrs?.id
+        let indice: number
+        if (idLido !== undefined && idLido !== '') {
+            const numero = parseInt(idLido, 10)
+            if (!Number.isSafeInteger(numero) || numero < 0 || numero >= MAXIMO_TOKENS_RELAY) {
+                continue
+            }
+            indice = numero
+        } else {
+            indice = textos.length
         }
-        return { text: bytesToBase64(raw), raw }
+        while (textos.length <= indice) {
+            textos.push(undefined)
+            brutos.push(undefined)
+        }
+        if (textos[indice] === undefined) recebidos++
+        textos[indice] =
+            rcNode.content instanceof Uint8Array
+                ? bytesToBase64(rcNode.content)
+                : String(rcNode.content)
+        brutos[indice] = rcNode.content instanceof Uint8Array ? rcNode.content : undefined
     }
-
-    return { text: value }
+    return { textos, brutos, recebidos }
 }
 
 /** RFC 5952 text form: lowercase, leading zeroes dropped, longest zero run collapsed to `::`. */
@@ -129,15 +154,8 @@ export function parseRelayFromAck(
             )
         }
 
-        const relayContent: BinaryNode[] = [...getNodeChildren(relayNode)]
-        for (let index = 0; index < relayContent.length; index++) {
-            const nested = relayContent[index]
-            if (typeof nested === 'object' && 'tag' in nested) {
-                relayContent.push(...getNodeChildren(nested))
-            }
-        }
-
-        for (const rc of relayContent.filter((node) => node.tag === 'participant')) {
+        const relayContent = getNodeChildren(relayNode)
+        for (const rc of getNodeChildrenByTag(relayNode, 'participant')) {
             const jid = rc.attrs?.jid
             if (jid && !participantSeen.has(jid)) {
                 participantSeen.add(jid)
@@ -146,31 +164,13 @@ export function parseRelayFromAck(
         }
 
         let relayKey = ''
-        const tokens: Map<string, string> = new Map()
-        const authTokens: Map<string, string> = new Map()
-        const rawTokens: Map<string, Uint8Array> = new Map()
-        const rawAuthTokens: Map<string, Uint8Array> = new Map()
-
-        for (const rc of relayContent) {
-            if (typeof rc !== 'object' || !('tag' in rc)) continue
-            const rcNode = rc
-
+        /* As duas tabelas indexadas do relay: <token> carrega a credencial de allocate e
+           <auth_token> o ufrag do ICE; são conjuntos independentes, cada um com seus ids. */
+        const tabelaTokens = lerTabelaIndexada(relayContent, 'token')
+        const tabelaAuthTokens = lerTabelaIndexada(relayContent, 'auth_token')
+        for (const rcNode of relayContent) {
             if (rcNode.tag === 'key' && rcNode.content) {
                 relayKey = getNodeTextContent(rcNode) ?? ''
-            }
-
-            if (rcNode.tag === 'token' && rcNode.content) {
-                const tokenId = rcNode.attrs?.id || '0'
-                const tokenData = decodeCredentialContent(rcNode.content as Uint8Array | string)
-                tokens.set(tokenId, tokenData.text)
-                if (tokenData.raw) rawTokens.set(tokenId, tokenData.raw)
-            }
-
-            if (rcNode.tag === 'auth_token' && rcNode.content) {
-                const authTokenId = rcNode.attrs?.id || '0'
-                const authTokenData = decodeCredentialContent(rcNode.content as Uint8Array | string)
-                authTokens.set(authTokenId, authTokenData.text)
-                if (authTokenData.raw) rawAuthTokens.set(authTokenId, authTokenData.raw)
             }
         }
 
@@ -189,24 +189,40 @@ export function parseRelayFromAck(
                 }
 
                 const tokenId = rcNode.attrs?.token_id || '0'
-                const authTokenId = rcNode.attrs?.auth_token_id || ''
-                const authToken = authTokenId ? authTokens.get(authTokenId) : undefined
+                /* O auth_token_id ausente vale 0: o endpoint referencia o índice zero da
+                   tabela de <auth_token>, e não "nenhuma credencial" (default do WA Web). */
+                const authTokenId = rcNode.attrs?.auth_token_id || '0'
+                const indiceToken = parseInt(tokenId, 10)
+                const indiceAuthToken = parseInt(authTokenId, 10)
+                const tokenTexto = Number.isSafeInteger(indiceToken)
+                    ? tabelaTokens.textos[indiceToken]
+                    : undefined
+                const authTokenTexto = Number.isSafeInteger(indiceAuthToken)
+                    ? tabelaAuthTokens.textos[indiceAuthToken]
+                    : undefined
+                /* Slot ausente ou conteúdo vazio é credencial ausente: nada é inventado. */
+                const authToken = authTokenTexto ? authTokenTexto : undefined
 
                 const shared = {
                     tokenId,
-                    token: tokens.get(tokenId) || '',
+                    token: tokenTexto !== undefined ? tokenTexto : '',
                     authToken,
-                    rawAuthToken: authTokenId ? rawAuthTokens.get(authTokenId) : undefined,
-                    rawToken: rawTokens.get(tokenId),
+                    rawAuthToken:
+                        authToken !== undefined
+                            ? tabelaAuthTokens.brutos[indiceAuthToken]
+                            : undefined,
+                    rawToken:
+                        tokenTexto !== undefined ? tabelaTokens.brutos[indiceToken] : undefined,
                     key: relayKey,
                     relayId: parseInt(rcNode.attrs?.relay_id || '0', 10),
                     protocol: rcNode.attrs?.protocol ? parseInt(rcNode.attrs.protocol, 10) : 0,
                     c2rRtt: rcNode.attrs?.c2r_rtt ? parseInt(rcNode.attrs.c2r_rtt, 10) : undefined,
                     relayName: rcNode.attrs?.relay_name || '',
-                    authTokenId: authTokenId || tokenId,
-                    tokenCount: tokens.size,
-                    authTokenCount: authTokens.size,
+                    authTokenId,
                     isFna: rcNode.attrs?.is_fna === '1',
+                    /* Diagnóstico sem valores: quantas credenciais de cada tabela vieram. */
+                    tokenCount: tabelaTokens.recebidos,
+                    authTokenCount: tabelaAuthTokens.recebidos,
                     ...descriptor
                 }
 

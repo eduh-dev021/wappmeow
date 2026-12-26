@@ -76,23 +76,123 @@ test('parseRelayFromAck extracts relay metadata and participants', () => {
     assert.deepEqual([...(relay.addressBytes ?? [])], [192, 168, 1, 1, 0x0d, 0x96])
 })
 
-test('parseRelayFromAck reads credentials nested inside the relay descriptor', () => {
+test('parseRelayFromAck resolves the auth_token of a te2 without auth_token_id at index 0', () => {
+    /* O caso do bug real: te2 com token_id=2 e sem auth_token_id. O parse antigo fabricava o
+       authTokenId a partir do tokenId, não achava a credencial na tabela e o ICE ficava sem
+       ufrag válido — sobrava o token de allocate, gordo demais para o limite de 256. */
     const ack: BinaryNode = {
         tag: 'ack',
         attrs: {},
         content: [
             {
                 tag: 'relay',
-                attrs: { uuid: 'nested' },
+                attrs: { uuid: 'sem-auth-token-id' },
                 content: [
+                    { tag: 'key', attrs: {}, content: enc('RELAYKEY') },
+                    { tag: 'token', attrs: { id: '0' }, content: new Uint8Array([1, 2, 3]) },
+                    { tag: 'token', attrs: { id: '1' }, content: new Uint8Array([4, 5, 6]) },
+                    { tag: 'token', attrs: { id: '2' }, content: new Uint8Array(195).fill(0x7a) },
                     {
-                        tag: 'credentials',
-                        attrs: {},
-                        content: [
-                            { tag: 'token', attrs: { id: '1' }, content: new Uint8Array([1, 2, 3]) },
-                            { tag: 'auth_token', attrs: { id: '2' }, content: new Uint8Array([4, 5, 6]) }
-                        ]
+                        tag: 'auth_token',
+                        attrs: { id: '0' },
+                        content: new Uint8Array([0x33, 0x44, 0x55, 0x66, 0x77, 0x88])
                     },
+                    {
+                        tag: 'auth_token',
+                        attrs: { id: '1' },
+                        content: new Uint8Array([0x44, 0x55, 0x66, 0x77, 0x88, 0x99])
+                    },
+                    {
+                        tag: 'te2',
+                        attrs: { token_id: '2', relay_name: 'r1' },
+                        content: new Uint8Array([192, 168, 1, 1, 0x0d, 0x96])
+                    }
+                ]
+            }
+        ]
+    }
+
+    const relay = parseRelayFromAck(ack).endpoints[0]
+    assert.equal(relay.authTokenId, '0')
+    assert.equal(
+        relay.authToken,
+        Buffer.from([0x33, 0x44, 0x55, 0x66, 0x77, 0x88]).toString('base64')
+    )
+    assert.deepEqual([...(relay.rawAuthToken ?? [])], [0x33, 0x44, 0x55, 0x66, 0x77, 0x88])
+    assert.equal(relay.tokenCount, 3)
+    assert.equal(relay.authTokenCount, 2)
+    /* O token de allocate segue inteiro, com o tamanho que veio: nada é truncado. */
+    assert.equal(relay.token.length, 260)
+})
+
+test('parseRelayFromAck puts credentials without id in the next free slot', () => {
+    const ack: BinaryNode = {
+        tag: 'ack',
+        attrs: {},
+        content: [
+            {
+                tag: 'relay',
+                attrs: {},
+                content: [
+                    { tag: 'token', attrs: {}, content: new Uint8Array([1]) },
+                    { tag: 'token', attrs: {}, content: new Uint8Array([2]) },
+                    { tag: 'token', attrs: {}, content: new Uint8Array([3]) },
+                    { tag: 'auth_token', attrs: {}, content: new Uint8Array([9]) },
+                    { tag: 'auth_token', attrs: {}, content: new Uint8Array([8]) },
+                    {
+                        tag: 'te2',
+                        attrs: { token_id: '2', auth_token_id: '1' },
+                        content: new Uint8Array([10, 0, 0, 1, 0x0d, 0x96])
+                    }
+                ]
+            }
+        ]
+    }
+
+    const relay = parseRelayFromAck(ack).endpoints[0]
+    assert.deepEqual([...(relay.rawToken ?? [])], [3])
+    assert.deepEqual([...(relay.rawAuthToken ?? [])], [8])
+    assert.equal(relay.tokenCount, 3)
+    assert.equal(relay.authTokenCount, 2)
+})
+
+test('parseRelayFromAck skips a credential id beyond the slot limit', () => {
+    const ack: BinaryNode = {
+        tag: 'ack',
+        attrs: {},
+        content: [
+            {
+                tag: 'relay',
+                attrs: {},
+                content: [
+                    { tag: 'token', attrs: { id: '999' }, content: new Uint8Array([1, 2, 3]) },
+                    { tag: 'token', attrs: { id: '0' }, content: new Uint8Array([4, 5, 6]) },
+                    {
+                        tag: 'te2',
+                        attrs: { token_id: '999' },
+                        content: new Uint8Array([10, 0, 0, 1, 0x0d, 0x96])
+                    }
+                ]
+            }
+        ]
+    }
+
+    const relay = parseRelayFromAck(ack).endpoints[0]
+    assert.equal(relay.token, '')
+    assert.equal(relay.tokenCount, 1)
+})
+
+test('parseRelayFromAck keeps a textual credential exactly as it was sent', () => {
+    const ack: BinaryNode = {
+        tag: 'ack',
+        attrs: {},
+        content: [
+            {
+                tag: 'relay',
+                attrs: {},
+                content: [
+                    { tag: 'token', attrs: { id: '1' }, content: '010203' },
+                    { tag: 'auth_token', attrs: { id: '2' }, content: 'credencial-textual' },
                     {
                         tag: 'te2',
                         attrs: { token_id: '1', auth_token_id: '2' },
@@ -104,31 +204,9 @@ test('parseRelayFromAck reads credentials nested inside the relay descriptor', (
     }
 
     const relay = parseRelayFromAck(ack).endpoints[0]
-    assert.equal(relay.tokenCount, 1)
-    assert.equal(relay.authTokenCount, 1)
-    assert.deepEqual([...(relay.rawAuthToken ?? [])], [4, 5, 6])
-})
-
-test('parseRelayFromAck decodes hexadecimal textual credentials as raw bytes', () => {
-    const ack: BinaryNode = {
-        tag: 'ack',
-        attrs: {},
-        content: [
-            {
-                tag: 'relay',
-                attrs: {},
-                content: [
-                    { tag: 'token', attrs: { id: '1' }, content: '010203' },
-                    { tag: 'auth_token', attrs: { id: '2' }, content: '040506' },
-                    { tag: 'te2', attrs: { token_id: '1', auth_token_id: '2' }, content: new Uint8Array([10, 0, 0, 1, 0x0d, 0x96]) }
-                ]
-            }
-        ]
-    }
-
-    const relay = parseRelayFromAck(ack).endpoints[0]
-    assert.equal(relay.authToken, 'BAUG')
-    assert.deepEqual([...(relay.rawAuthToken ?? [])], [4, 5, 6])
+    assert.equal(relay.token, '010203')
+    assert.equal(relay.authToken, 'credencial-textual')
+    assert.equal(relay.rawAuthToken, undefined)
 })
 
 test('parseRelayFromAck skips te2 entries with a short address', () => {

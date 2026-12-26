@@ -29,7 +29,8 @@ const RELAY = {
     originalPort: ADVERTISED_PORT,
     token: 'token',
     rawToken: new Uint8Array([1, 2, 3]),
-    key: 'relay-key',
+    /* Tamanho que o ICE aceita como pwd: a guarda do dialer rejeita chaves mais curtas. */
+    key: 'relay-key-00000000000000000',
     relayId: 3,
     authTokenId: '3'
 }
